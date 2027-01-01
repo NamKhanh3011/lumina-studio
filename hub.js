@@ -44,7 +44,7 @@ async function checkVipStatus() {
             localStorage.setItem(TOKEN_KEY, data.pass_token);
             localStorage.removeItem(PENDING_EMAIL_KEY);
             setVipActive(true);
-            toast('Payment confirmed! Photo 4K + Vocal 24-Bit unlocked forever.');
+            toast('Payment confirmed! Photo 4K + Vocal 24-Bit + Video 4K unlocked forever.');
             window.history.replaceState({}, '', window.location.pathname);
             return;
           }
@@ -123,7 +123,7 @@ document.getElementById('hub-checkout-form').addEventListener('submit', async (e
 
     setVipActive(true);
     checkoutModal.classList.add('hidden');
-    toast('All-Access Lifetime VIP unlocked for both Photo 4K & Vocal 24-Bit!');
+    toast('All-Access Lifetime VIP unlocked for Photo 4K, Vocal 24-Bit & Video 4K!');
   } catch (err) {
     toast(`Checkout error: ${err.message}`);
   } finally {

@@ -1,13 +1,13 @@
 {
-  "name": "Lumina Studio — 3D Photo & Vocal AI",
+  "name": "Lumina Studio — Photo 3D, Vocal AI & Video Cinema",
   "short_name": "Lumina Studio",
-  "description": "One studio for 3D Photo Relighting + f/1.4 Bokeh and Studio Vocal Mastering. Free Clean Exports • $1.99 Lifetime All-Access VIP.",
+  "description": "3-in-1 creator studio: 3D Photo Relighting + f/1.4 Bokeh, 24-Bit Vocal Mastering, and 60fps Cinema Video Grading. Free Clean Exports • $1.99 Lifetime All-Access VIP.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b0c0e",
   "theme_color": "#0b0c0e",
-  "categories": ["photo", "music", "utilities"],
+  "categories": ["photo", "music", "video", "utilities"],
   "icons": [
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },

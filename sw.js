@@ -1,5 +1,5 @@
 /* Lumina Studio Unified Service Worker */
-const CACHE_NAME = 'lumina-studio-v1';
+const CACHE_NAME = 'lumina-studio-v2';
 const PRECACHE = [
   './manifest.webmanifest',
   './icons/icon-192.png',

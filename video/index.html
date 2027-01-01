@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>CineGrade — Video Cinema Studio | Lumina Studio</title>
+  <meta name="description" content="Real-time 60fps WebGL2 cinema video color grading, 35mm halation glow, voice cleanup, trimming & 4K export. Free Clean HD • $1.99 Lifetime All-Access VIP.">
+  <meta name="theme-color" content="#0a0b0e">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/png" href="../icons/favicon.png">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/variables.css?v=1">
+  <link rel="stylesheet" href="./css/cinema.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="cinema-header">
+      <div class="header-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="15" height="14" rx="2"></rect>
+              <polygon points="22 7 17 12 22 17 22 7"></polygon>
+            </svg>
+          </div>
+          <div class="brand-name">Cine<span>Grade</span></div>
+        </div>
+
+        <nav class="suite-switcher" aria-label="Switch studio tool">
+          <a href="../" class="suite-link">Hub</a>
+          <a href="../photo/" class="suite-link">Photo 3D</a>
+          <a href="../vocal/" class="suite-link">Vocal AI</a>
+          <a href="../video/" class="suite-link active">Video</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <button id="btn-upload" class="btn-upload" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>Upload Video</span>
+        </button>
+        <input id="file-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden">
+        <button id="vip-badge" class="vip-badge" type="button" title="All-Access Lifetime VIP Status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="vip-badge-text">$1.99 Lifetime VIP</span>
+        </button>
+        <button id="btn-stats" class="btn-ghost" type="button">Stats</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-pane">
+        <div class="stage-toolbar">
+          <span id="source-badge" class="source-badge">Loading demo clip&hellip;</span>
+          <div id="view-mode-group" class="segmented-control" role="tablist" aria-label="Preview compare mode">
+            <button class="seg-btn active" type="button" data-mode="split">Split</button>
+            <button class="seg-btn" type="button" data-mode="after">Graded</button>
+            <button class="seg-btn" type="button" data-mode="before">Original</button>
+          </div>
+        </div>
+
+        <div id="viewport" class="viewport">
+          <canvas id="video-canvas" width="640" height="360"></canvas>
+          <video id="source-video" playsinline crossorigin="anonymous" preload="auto" class="hidden"></video>
+
+          <span id="tag-before" class="compare-tag left">Original</span>
+          <span id="tag-after" class="compare-tag right">CineGrade 60fps</span>
+
+          <div id="split-line" class="split-line" role="slider" aria-label="Before and after split curtain">
+            <div id="split-handle" class="split-handle">&harr;</div>
+          </div>
+
+          <div id="spot-orb" class="spot-orb hidden" title="Drag 3D Cinema Spotlight">&#10022;</div>
+
+          <div id="export-overlay" class="export-overlay hidden">
+            <div class="export-card">
+              <div class="export-title" id="export-overlay-title">Rendering Cinema Video&hellip;</div>
+              <div class="export-progress-bar">
+                <div id="export-progress-fill" class="export-progress-fill"></div>
+              </div>
+              <div id="export-progress-text" class="export-text">0% &bull; Preparing WebGL2 pipeline</div>
+              <button id="btn-cancel-export" class="btn-ghost" type="button">Cancel Export</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="transport-panel">
+          <div class="transport-row">
+            <div class="transport-controls">
+              <button id="btn-play" class="btn-transport primary" type="button" title="Play / Pause">&#9654; Play</button>
+              <button id="btn-loop" class="btn-transport active" type="button" title="Loop within trim range">Loop</button>
+              <button id="btn-mute" class="btn-transport" type="button" title="Mute / Unmute">Audio On</button>
+            </div>
+            <div class="transport-meta">
+              <span id="timecode-display" class="timecode">00:00.0 / 00:04.0</span>
+              <select id="speed-select" class="speed-select" aria-label="Playback speed">
+                <option value="0.5">0.5&times;</option>
+                <option value="0.75">0.75&times;</option>
+                <option value="1" selected>1.0&times;</option>
+                <option value="1.25">1.25&times;</option>
+                <option value="1.5">1.5&times;</option>
+                <option value="2">2.0&times;</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="trim-wrap">
+            <div id="trim-track" class="trim-track" title="Click to seek">
+              <div id="trim-range" class="trim-range"></div>
+              <div id="trim-playhead" class="trim-playhead"></div>
+            </div>
+            <div class="trim-sliders">
+              <div class="trim-slider-box">
+                <label for="trim-in-slider">In</label>
+                <input id="trim-in-slider" type="range" min="0" max="4" step="0.05" value="0">
+              </div>
+              <div class="trim-slider-box">
+                <label for="trim-out-slider">Out</label>
+                <input id="trim-out-slider" type="range" min="0" max="4" step="0.05" value="4" class="brass-range">
+              </div>
+              <span id="trim-summary" class="trim-summary">0.0s &rarr; 4.0s (4.0s)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="control-dock">
+        <div class="sample-box">
+          <div class="section-label">
+            <span>Demo Clips (WebM)</span>
+            <span id="sample-hint">Drop .mp4 / .webm / .mov</span>
+          </div>
+          <div id="sample-strip" class="sample-strip"></div>
+        </div>
+
+        <div id="dock-tabs" class="dock-tabs" role="tablist">
+          <button class="dock-tab active" type="button" data-tab="clean">Clean ($0)</button>
+          <button class="dock-tab vip-tab" type="button" data-tab="cinema">&#9733; Cinema LUT</button>
+          <button class="dock-tab" type="button" data-tab="audio">Audio &amp; Frame</button>
+        </div>
+
+        <div class="dock-scroll">
+          <!-- Tab 1: Free Clean Grade -->
+          <div id="tab-clean" class="tab-pane">
+            <div class="section-label">
+              <span>Zero-Watermark Free Grade</span>
+              <button id="btn-reset" class="btn-reset" type="button">Reset</button>
+            </div>
+
+            <div class="control-row">
+              <div class="control-head"><label for="sl-shadow">Shadow Rescue</label><output id="out-shadow">55%</output></div>
+              <input id="sl-shadow" type="range" min="0" max="1" step="0.01" value="0.55">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-exposure">Exposure</label><output id="out-exposure">+0.15 EV</output></div>
+              <input id="sl-exposure" type="range" min="-1.5" max="1.5" step="0.02" value="0.15">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-contrast">Contrast</label><output id="out-contrast">+18%</output></div>
+              <input id="sl-contrast" type="range" min="-0.5" max="0.8" step="0.01" value="0.18">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-saturation">Saturation</label><output id="out-saturation">+14%</output></div>
+              <input id="sl-saturation" type="range" min="-0.8" max="0.8" step="0.01" value="0.14">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-warmth">Warmth / Temp</label><output id="out-warmth">+8%</output></div>
+              <input id="sl-warmth" type="range" min="-0.8" max="0.8" step="0.01" value="0.08">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-clarity">Clarity &amp; Sharpen</label><output id="out-clarity">25%</output></div>
+              <input id="sl-clarity" type="range" min="0" max="1" step="0.01" value="0.25">
+            </div>
+          </div>
+
+          <!-- Tab 2: VIP Cinema LUTs -->
+          <div id="tab-cinema" class="tab-pane hidden">
+            <div class="section-label">
+              <span>6 Cinema LUTs (Live Preview Free)</span>
+              <span class="vip-tag">VIP 4K</span>
+            </div>
+            <div id="lut-grid" class="chip-grid">
+              <button class="preset-chip" type="button" data-lut="none"><span>None</span><span class="preset-dot" style="background:#6b7280"></span></button>
+              <button class="preset-chip" type="button" data-lut="teal_orange"><span>Teal &amp; Orange</span><span class="preset-dot" style="background:linear-gradient(135deg,#0ea5e9,#f97316)"></span></button>
+              <button class="preset-chip" type="button" data-lut="kodak_2383"><span>Kodak 2383</span><span class="preset-dot" style="background:linear-gradient(135deg,#1e3a5f,#eab308)"></span></button>
+              <button class="preset-chip active" type="button" data-lut="cyber_neon"><span>Cyber Neon</span><span class="preset-dot" style="background:linear-gradient(135deg,#06b6d4,#f43f5e)"></span></button>
+              <button class="preset-chip" type="button" data-lut="golden_vlog"><span>Golden Vlog</span><span class="preset-dot" style="background:linear-gradient(135deg,#f59e0b,#fde68a)"></span></button>
+              <button class="preset-chip" type="button" data-lut="noir_bw"><span>Cinema Noir</span><span class="preset-dot" style="background:linear-gradient(135deg,#111827,#e5e7eb)"></span></button>
+            </div>
+
+            <div class="control-row">
+              <div class="control-head"><label for="sl-halation">35mm Halation Glow</label><output id="out-halation">35%</output></div>
+              <input id="sl-halation" type="range" min="0" max="1" step="0.01" value="0.35" class="brass-range">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-spotlight">Key Spotlight Orb</label><output id="out-spotlight">30%</output></div>
+              <input id="sl-spotlight" type="range" min="0" max="1" step="0.01" value="0.30" class="brass-range">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-grain">Film Grain Texture</label><output id="out-grain">12%</output></div>
+              <input id="sl-grain" type="range" min="0" max="0.6" step="0.01" value="0.12" class="brass-range">
+            </div>
+          </div>
+
+          <!-- Tab 3: Audio & Framing -->
+          <div id="tab-audio" class="tab-pane hidden">
+            <div class="section-label"><span>Web Audio Voice Chain</span></div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-voice-clean">Voice Denoise &amp; Level</label><output id="out-voice-clean">60%</output></div>
+              <input id="sl-voice-clean" type="range" min="0" max="1" step="0.01" value="0.60">
+            </div>
+            <div class="control-row">
+              <div class="control-head"><label for="sl-voice-boost">Voice Clarity Boost</label><output id="out-voice-boost">45%</output></div>
+              <input id="sl-voice-boost" type="range" min="0" max="1" step="0.01" value="0.45">
+            </div>
+            <label class="toggle-row" for="chk-studio-audio">
+              <div>
+                <span>Studio Space Reverb</span>
+                <small>Subtle warm room depth (VIP)</small>
+              </div>
+              <input id="chk-studio-audio" type="checkbox">
+            </label>
+
+            <div class="section-label" style="margin-top:6px;"><span>Cinema Framing &amp; Crop</span></div>
+            <div id="aspect-grid" class="chip-grid">
+              <button class="preset-chip active" type="button" data-aspect="original"><span>Original</span><span class="mono" style="font-size:10px;color:var(--text-muted)">SRC</span></button>
+              <button class="preset-chip" type="button" data-aspect="9:16"><span>9:16 Reels</span><span class="mono" style="font-size:10px;color:var(--text-muted)">TT</span></button>
+              <button class="preset-chip" type="button" data-aspect="16:9"><span>16:9 YouTube</span><span class="mono" style="font-size:10px;color:var(--text-muted)">HD</span></button>
+              <button class="preset-chip" type="button" data-aspect="2.39:1"><span>2.39:1 Cinema</span><span class="mono" style="font-size:10px;color:var(--text-muted)">BAR</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="export-footer">
+          <button id="btn-export-free" class="btn-export-free" type="button">
+            Export Clean HD (1080p) &mdash; Free ($0)
+          </button>
+          <button id="btn-export-vip" class="btn-export-vip" type="button">
+            <span id="export-vip-text">Export 4K Cinema Master (60fps) &mdash; $1.99 Lifetime</span>
+          </button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Shared Lifetime VIP Checkout Modal -->
+  <div id="checkout-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-eyebrow">3-in-1 Lifetime License</div>
+          <h3 id="checkout-title">Unlock Photo 4K + Vocal 24-Bit + Video 4K</h3>
+        </div>
+        <button id="close-checkout" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="compare-grid">
+          <div class="cmp-box muted">
+            <span class="cmp-label">Other Apps</span>
+            <strong>$29.97/wk</strong>
+            <span class="cmp-note">3 separate subscriptions</span>
+          </div>
+          <div class="cmp-box active">
+            <span class="cmp-label">Lumina Studio VIP</span>
+            <strong>$1.99 once</strong>
+            <span class="cmp-note">Own forever &bull; All 3 apps</span>
+          </div>
+        </div>
+        <ul class="perk-list">
+          <li>&#10003; Unlimited <strong>4K/60fps Cinema Video</strong> + 6 LUTs, Halation &amp; 2.39:1</li>
+          <li>&#10003; Unlimited <strong>4K 3D Relit Photos</strong> + f/1.4 DSLR Bokeh</li>
+          <li>&#10003; Unlimited <strong>24-Bit Stereo WAV</strong> + Pitch Polish Vocals</li>
+        </ul>
+        <form id="checkout-form">
+          <label for="checkout-email">Receipt &amp; License Email</label>
+          <input id="checkout-email" type="email" placeholder="creator@studio.com" value="creator@luminastudio.app" required>
+          <button id="checkout-submit" class="btn-submit-vip" type="submit">
+            Unlock All-Access Lifetime VIP &mdash; $1.99
+          </button>
+        </form>
+        <p class="modal-note">One-time purchase &bull; Zero monthly fees &bull; Zero watermarks.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Modal -->
+  <div id="stats-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-eyebrow">Unified Telemetry</div>
+          <h3 id="stats-title">Lumina Studio 3-in-1 Stats</h3>
+        </div>
+        <button id="close-stats" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="stats-grid">
+          <div class="stat-box"><span>Total Passes</span><strong id="stat-total-passes">&mdash;</strong></div>
+          <div class="stat-box"><span>Active Lifetime</span><strong id="stat-active-passes" class="emerald">&mdash;</strong></div>
+          <div class="stat-box"><span>Revenue (USD)</span><strong id="stat-revenue" class="brass">&mdash;</strong></div>
+          <div class="stat-box"><span>VIP Exports</span><strong id="stat-vip-exports">&mdash;</strong></div>
+        </div>
+        <button id="refresh-stats" class="btn-ghost" type="button" style="width:100%;justify-content:center;">Refresh Telemetry</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-el" class="toast hidden" role="status"></div>
+  <script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>

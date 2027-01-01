@@ -1,0 +1,31 @@
+{
+  "samples": [
+    {
+      "id": "night_neon_vlog",
+      "title": "Night Neon Street",
+      "subtitle": "Twilight Vlog \u00b7 Headlight Bokeh",
+      "flaw": "Crushed shadows, flat ISO grain & dull neon sign glow",
+      "url": "./samples/night_neon_vlog.webm",
+      "duration_sec": 4.0,
+      "suggested_lut": "cyber_neon"
+    },
+    {
+      "id": "sunset_backlit_walk",
+      "title": "Sunset Backlit Walk",
+      "subtitle": "Golden Hour \u00b7 Silhouette Motion",
+      "flaw": "Underexposed walking subject vs bright glowing sky",
+      "url": "./samples/sunset_backlit_walk.webm",
+      "duration_sec": 4.0,
+      "suggested_lut": "golden_vlog"
+    },
+    {
+      "id": "studio_talking_head",
+      "title": "Dim Studio Desk",
+      "subtitle": "Indoor Creator \u00b7 Flat Lighting",
+      "flaw": "Low contrast midtones & muted practical lamp warmth",
+      "url": "./samples/studio_talking_head.webm",
+      "duration_sec": 4.0,
+      "suggested_lut": "kodak_2383"
+    }
+  ]
+}

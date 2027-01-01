@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Lumina Studio — 3D Photo Relighting &amp; Vocal AI Suite</title>
-  <meta name="description" content="Two creator tools in one studio. Rescue dark photos with 3D studio light & f/1.4 DSLR bokeh, or master phone vocals to 24-bit studio quality. Free clean exports • $1.99 Lifetime All-Access VIP.">
+  <title>Lumina Studio — 3-in-1 Photo 3D, Vocal AI &amp; Video Cinema Suite</title>
+  <meta name="description" content="Three creator tools in one studio. Rescue dark photos with 3D studio light & f/1.4 DSLR bokeh, master phone vocals to 24-bit studio quality, and color grade cinema video at 60fps. Free clean exports • $1.99 Lifetime All-Access VIP.">
   <meta name="theme-color" content="#0b0c0e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/favicon.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./hub.css?v=1">
+  <link rel="stylesheet" href="./hub.css?v=2">
 </head>
 <body>
   <div class="hub-shell">
@@ -28,7 +28,7 @@
         </div>
         <div>
           <div class="brand-name">Lumina<span> Studio</span></div>
-          <div class="brand-tag">Photo 3D &bull; Vocal AI</div>
+          <div class="brand-tag">Photo 3D &bull; Vocal AI &bull; Video Cinema</div>
         </div>
       </div>
 
@@ -44,10 +44,10 @@
 
     <main class="hub-main">
       <section class="hero">
-        <div class="hero-eyebrow">One Studio &bull; Zero Subscriptions &bull; Zero Watermarks</div>
-        <h1>Pro <span>3D Photo</span> &amp; <span>Vocal Studio</span> in Your Browser.</h1>
+        <div class="hero-eyebrow">3-in-1 Studio &bull; Zero Subscriptions &bull; Zero Watermarks</div>
+        <h1>Pro <span>Photo</span>, <span>Vocal</span> &amp; <span class="accent-video">Video</span> in Your Browser.</h1>
         <p class="hero-sub">
-          Free clean exports with zero watermarks on both tools. Pay <strong>$1.99 once</strong> to unlock <strong>4K 3D Photo Masters</strong> and <strong>24-Bit Stereo Vocal Studio</strong> forever.
+          Free clean exports with zero watermarks on all 3 tools. Pay <strong>$1.99 once</strong> to unlock <strong>4K 3D Photos</strong>, <strong>24-Bit Stereo Vocals</strong>, and <strong>4K/60fps Cinema Video</strong> forever.
         </p>
       </section>
 
@@ -110,12 +110,46 @@
             </div>
           </div>
         </a>
+
+        <a class="tool-card video-card" href="./video/">
+          <div class="card-media video-visual">
+            <div class="filmstrip" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="video-scope" aria-hidden="true">
+              <div class="scope-bar b1"></div>
+              <div class="scope-bar b2"></div>
+              <div class="scope-bar b3"></div>
+            </div>
+            <div class="vocal-badge-row">
+              <span class="card-pill crimson">WebGL2 60fps &bull; 4K LUT</span>
+              <span class="card-pill muted">Halation &bull; 2.39:1</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-head">
+              <h2>Video Cinema Studio</h2>
+              <span class="card-sub-tag">CineGrade</span>
+            </div>
+            <p class="card-desc">
+              Color grade dark vlogs &amp; reels at 60fps with split Before/After curtain, 35mm halation glow, voice cleanup, trimming &amp; cinema bars.
+            </p>
+            <ul class="card-features">
+              <li><strong>Free:</strong> Shadow rescue, trim, audio clean &amp; Clean HD</li>
+              <li><strong>VIP:</strong> 4K/60fps Master, 6 Cinema LUTs, Halation &amp; 2.39:1</li>
+            </ul>
+            <div class="card-cta crimson-cta">
+              <span>Open Video Cinema Studio</span>
+              <span aria-hidden="true">&rarr;</span>
+            </div>
+          </div>
+        </a>
       </section>
 
       <section class="bundle-bar">
         <div class="bundle-copy">
-          <div class="bundle-title">One Lifetime Key Unlocks Both Studios Forever</div>
-          <div class="bundle-sub">Pay <strong>$1.99 once</strong> instead of $9.99/week photo &amp; audio subscriptions. Instant unlock on this browser &amp; PWA.</div>
+          <div class="bundle-title">One Lifetime Key Unlocks All 3 Studios Forever</div>
+          <div class="bundle-sub">Pay <strong>$1.99 once</strong> instead of $29.97/week photo, audio &amp; video subscriptions. Instant unlock on this browser &amp; PWA.</div>
         </div>
         <button id="hub-unlock-cta" class="btn-unlock-lg" type="button">
           Unlock All-Access Lifetime VIP &mdash; $1.99
@@ -124,8 +158,8 @@
     </main>
 
     <footer class="hub-footer">
-      <span>Lumina Studio &bull; Zero Watermarks &bull; Installable PWA</span>
-      <span class="mono">Photo 4K + Vocal 24-Bit</span>
+      <span>Lumina Studio &bull; 3-in-1 Zero Watermarks &bull; Installable PWA</span>
+      <span class="mono">Photo 4K + Vocal 24-Bit + Video 4K</span>
     </footer>
   </div>
 
@@ -134,16 +168,16 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <div class="modal-eyebrow">All-Access Lifetime License</div>
-          <h3 id="hub-checkout-title">Unlock Photo 4K + Vocal 24-Bit Forever</h3>
+          <div class="modal-eyebrow">3-in-1 Lifetime License</div>
+          <h3 id="hub-checkout-title">Unlock Photo 4K + Vocal 24-Bit + Video 4K</h3>
         </div>
         <button id="hub-close-checkout" class="modal-close" type="button" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="compare-grid">
           <div class="cmp-box muted">
-            <span class="cmp-label">Separate Apps</span>
-            <strong>$19.98<small>/wk</small></strong>
+            <span class="cmp-label">3 Separate Apps</span>
+            <strong>$29.97<small>/wk</small></strong>
             <span class="cmp-note">Recurring subscriptions</span>
           </div>
           <div class="cmp-box active">
@@ -155,8 +189,8 @@
         <ul class="perk-list">
           <li>&#10003; Unlimited <strong>4K Ultra-HD (3840p)</strong> 3D relit photo exports</li>
           <li>&#10003; Unlimited <strong>24-Bit Stereo WAV</strong> + Pitch Polish vocal masters</li>
-          <li>&#10003; All 5 lighting rigs, f/1.4 bokeh, film LUTs &amp; 5 studio rooms</li>
-          <li>&#10003; Single lifetime key synced across both tools</li>
+          <li>&#10003; Unlimited <strong>4K/60fps Cinema Video</strong> + 6 LUTs, Halation &amp; 2.39:1</li>
+          <li>&#10003; Single lifetime key synced across all 3 tools</li>
         </ul>
         <form id="hub-checkout-form">
           <label for="hub-email">Receipt &amp; License Email</label>
@@ -192,6 +226,6 @@
   </div>
 
   <div id="hub-toast" class="hub-toast hidden" role="status"></div>
-  <script type="module" src="./hub.js?v=1"></script>
+  <script type="module" src="./hub.js?v=2"></script>
 </body>
 </html>
