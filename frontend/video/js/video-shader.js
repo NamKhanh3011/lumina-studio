@@ -27,6 +27,7 @@ uniform float u_saturation;
 uniform float u_warmth;
 uniform float u_clarity;
 uniform float u_ocrCrisp;
+uniform float u_beauty;
 uniform int u_lut;
 uniform float u_halation;
 uniform float u_spotlight;
@@ -127,7 +128,23 @@ void main() {
     c = clamp(c + (c - blurFine) * (u_clarity * 1.15 + u_ocrCrisp * 1.35) + (c - blurMed) * (u_ocrCrisp * 0.55), 0.0, 1.0);
   }
 
-  // 2) Exposure (EV stops)
+  // 2) Real-time 60fps Portrait Beauty & Rosy Blush Glow
+  if (u_beauty > 0.005) {
+    vec2 bs = u_texelSize * 2.4;
+    vec3 softS = (
+      sampleBase(uv + vec2(bs.x, 0.0)) +
+      sampleBase(uv - vec2(bs.x, 0.0)) +
+      sampleBase(uv + vec2(0.0, bs.y)) +
+      sampleBase(uv - vec2(0.0, bs.y))
+    ) * 0.25;
+    float skinMask = smoothstep(0.02, 0.14, c.r - c.b) * smoothstep(0.18, 0.72, luma(c)) * (1.0 - smoothstep(0.82, 0.98, luma(c)));
+    float edgeDist = length(c - softS);
+    float smoothW = skinMask * (1.0 - smoothstep(0.04, 0.16, edgeDist)) * u_beauty * 0.72;
+    c = mix(c, softS, smoothW);
+    c = mix(c, c * vec3(1.06, 0.99, 1.00) + vec3(0.045, 0.012, 0.018), skinMask * u_beauty * 0.55);
+  }
+
+  // 3) Exposure (EV stops)
   c *= exp2(u_exposure);
 
   // 3) Highlight-safe Shadow Rescue toe lift
@@ -286,7 +303,7 @@ export class VideoShaderEngine {
 
     const names = [
       'u_video', 'u_texelSize', 'u_shadowLift', 'u_exposure', 'u_contrast',
-      'u_saturation', 'u_warmth', 'u_clarity', 'u_ocrCrisp', 'u_lut', 'u_halation',
+      'u_saturation', 'u_warmth', 'u_clarity', 'u_ocrCrisp', 'u_beauty', 'u_lut', 'u_halation',
       'u_spotlight', 'u_spotPos', 'u_grain', 'u_time', 'u_splitX',
       'u_viewMode', 'u_cropScale', 'u_letterbox',
     ];
@@ -363,6 +380,7 @@ export class VideoShaderEngine {
     gl.uniform1f(u.u_warmth, Number(params.warmth || 0));
     gl.uniform1f(u.u_clarity, Number(params.clarity || 0));
     gl.uniform1f(u.u_ocrCrisp, Number(params.ocrCrisp || 0));
+    gl.uniform1f(u.u_beauty, Number(params.beauty || 0));
     gl.uniform1i(u.u_lut, LUT_MAP[params.lut] ?? 0);
     gl.uniform1f(u.u_halation, Number(params.halation || 0));
     gl.uniform1f(u.u_spotlight, Number(params.spotlight || 0));

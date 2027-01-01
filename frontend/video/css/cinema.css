@@ -1024,4 +1024,7 @@ input[type="range"].brass-range::-webkit-slider-thumb {
   font-weight: 600;
   cursor: pointer;
 }
+.tool-toggle-btn.magic-sharpen.active { background: rgba(34, 211, 238, 0.18); color: #67e8f9; border-color: rgba(34, 211, 238, 0.6); }
+.tool-toggle-btn.magic-beauty.active { background: rgba(244, 114, 182, 0.18); color: #f9a8d4; border-color: rgba(244, 114, 182, 0.6); }
+.tool-toggle-btn.magic-auto.active { background: rgba(229, 169, 60, 0.22); color: var(--brass-bright); border-color: var(--border-brass); }
 

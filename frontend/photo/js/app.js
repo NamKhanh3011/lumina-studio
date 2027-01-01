@@ -12,10 +12,8 @@ import {
   SOCIAL_TEMPLATES,
   SOCIAL_FRAMES,
   PHOTO_MP_PRESETS,
-  getTemplateById,
   computeExactDimensions,
   drawSocialFrameOnCanvas,
-  scanCanvasOcrZones,
 } from '../../shared/presets.js?v=1';
 import { initI18n } from '../../shared/i18n.js?v=1';
 
@@ -436,7 +434,6 @@ class LuminaApp {
             document.getElementById('input-custom-w').value = String(tpl.defaultW);
             document.getElementById('input-custom-h').value = String(tpl.defaultH);
           }
-          this._updateSafeZoneOverlay();
           this._updateMpReadout();
         });
         socialGrid.appendChild(btn);
@@ -493,118 +490,311 @@ class LuminaApp {
       updateSliderFill(qSlider);
     }
 
-    // OCR Scan Button
-    const ocrBtn = document.getElementById('btn-ocr-scan');
-    const ocrOverlay = document.getElementById('ocr-overlay');
-    const ocrMetrics = document.getElementById('ocr-metrics-bar');
-    if (ocrBtn && ocrOverlay) {
-      ocrBtn.addEventListener('click', async () => {
-        if (!this.currentImageBlob) {
-          showToast('Load a photo first before scanning.', 'error');
-          return;
-        }
-        const already = !ocrOverlay.classList.contains('hidden') && ocrBtn.classList.contains('active');
-        if (already) {
-          ocrOverlay.classList.add('hidden');
-          ocrBtn.classList.remove('active');
-          return;
-        }
-        ocrBtn.disabled = true;
-        ocrMetrics.textContent = 'Scanning sharpness & OCR zones…';
-        try {
-          let data = null;
-          try {
-            const res = await fetch('../api/ocr-scan', {
-              method: 'POST',
-              headers: { 'Content-Type': this.currentContentType },
-              body: this.currentImageBlob,
-            });
-            if (res.ok) data = await res.json();
-          } catch {
-            data = null;
-          }
-          if (!data) data = scanCanvasOcrZones(this.canvas);
-          ocrOverlay.innerHTML = '';
-          for (const z of (data.zones || [])) {
-            const box = document.createElement('div');
-            box.className = 'ocr-box';
-            box.style.left = `${(z.x * 100).toFixed(2)}%`;
-            box.style.top = `${(z.y * 100).toFixed(2)}%`;
-            box.style.width = `${(z.w * 100).toFixed(2)}%`;
-            box.style.height = `${(z.h * 100).toFixed(2)}%`;
-            box.innerHTML = `<span class="ocr-box-tag">${z.label} ${z.sharpness}%</span>`;
-            ocrOverlay.appendChild(box);
-          }
-          ocrOverlay.classList.remove('hidden');
-          ocrBtn.classList.add('active');
-          ocrMetrics.innerHTML = `<strong>${data.width}×${data.height}</strong> (${data.megapixels} MP) • Sharpness <strong>${data.sharpness_score}/100</strong> • ${(data.zones || []).length} zones`;
-          showToast(`OCR Scan: ${data.megapixels} MP • Sharpness ${data.sharpness_score}/100`, 'success');
-        } catch (err) {
-          showToast(`OCR scan failed: ${err.message}`, 'error');
-        } finally {
-          ocrBtn.disabled = false;
-        }
-      });
-    }
+    // Creator Magic Studio: HD Sharpen, Beauty & Blush, Magic Object Eraser, Outfit Studio + Undo Stack
+    this.magicHistory = [];
+    this.activeMagicTool = null;
+    this.beautyShade = 'rose';
+    this.outfitStyle = 'black_suit';
+    this.outfitPaintMode = false;
+    this.hasMaskStrokes = false;
 
-    // 400% Pixel Loupe
-    const loupeBtn = document.getElementById('btn-pixel-loupe');
-    const loupeEl = document.getElementById('pixel-loupe');
-    const loupeCanvas = document.getElementById('loupe-canvas');
-    const loupeInfo = document.getElementById('loupe-info');
-    const loupeCtx = loupeCanvas ? loupeCanvas.getContext('2d') : null;
-    if (loupeBtn && loupeEl && loupeCtx) {
-      loupeBtn.addEventListener('click', () => {
-        this.loupeEnabled = !this.loupeEnabled;
-        loupeBtn.classList.toggle('active', this.loupeEnabled);
-        loupeEl.classList.toggle('hidden', !this.loupeEnabled);
-      });
-      this.frameEl.addEventListener('pointermove', (e) => {
-        if (!this.loupeEnabled) return;
-        const rect = this.frameEl.getBoundingClientRect();
-        const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
-        const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
-        const sx = Math.min(this.canvas.width - 1, Math.max(0, Math.floor(nx * this.canvas.width)));
-        const sy = Math.min(this.canvas.height - 1, Math.max(0, Math.floor(ny * this.canvas.height)));
-        const patch = 15;
-        const half = Math.floor(patch / 2);
-        loupeCtx.imageSmoothingEnabled = false;
-        loupeCtx.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
-        loupeCtx.drawImage(
-          this.canvas,
-          Math.max(0, sx - half),
-          Math.max(0, sy - half),
-          patch,
-          patch,
-          0,
-          0,
-          loupeCanvas.width,
-          loupeCanvas.height
-        );
-        // Crosshair
-        const mid = loupeCanvas.width / 2;
-        loupeCtx.strokeStyle = 'rgba(34,211,238,0.9)';
-        loupeCtx.lineWidth = 1;
-        loupeCtx.strokeRect(mid - 4, mid - 4, 8, 8);
-        try {
-          const px = loupeCtx.getImageData(mid, mid, 1, 1).data;
-          const hex = `#${[px[0], px[1], px[2]].map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
-          loupeInfo.textContent = `${sx},${sy} • ${hex}`;
-        } catch {
-          loupeInfo.textContent = `${sx},${sy}`;
-        }
-      });
-    }
+    const btnSharpen = document.getElementById('btn-magic-sharpen');
+    const btnBeauty = document.getElementById('btn-magic-beauty');
+    const btnErase = document.getElementById('btn-magic-erase');
+    const btnOutfit = document.getElementById('btn-magic-outfit');
+    const btnMagicUndo = document.getElementById('btn-magic-undo');
+    const barBeauty = document.getElementById('magic-bar-beauty');
+    const barErase = document.getElementById('magic-bar-erase');
+    const barOutfit = document.getElementById('magic-bar-outfit');
+    const brushCanvas = document.getElementById('brush-canvas');
+    const brushCtx = brushCanvas.getContext('2d');
 
-    // Safe-Zone Grid Overlay
-    const safeBtn = document.getElementById('btn-safe-grid');
-    if (safeBtn) {
-      safeBtn.addEventListener('click', () => {
-        this.safeGridEnabled = !this.safeGridEnabled;
-        safeBtn.classList.toggle('active', this.safeGridEnabled);
-        this._updateSafeZoneOverlay();
+    // Offscreen white-on-transparent mask canvas synced to source image resolution
+    this.maskCanvas = document.createElement('canvas');
+    this.maskCtx = this.maskCanvas.getContext('2d');
+
+    const syncBrushSize = () => {
+      const rw = Math.max(1, this.frameEl.clientWidth || this.canvas.width);
+      const rh = Math.max(1, this.frameEl.clientHeight || this.canvas.height);
+      if (brushCanvas.width !== rw || brushCanvas.height !== rh) {
+        brushCanvas.width = rw;
+        brushCanvas.height = rh;
+      }
+      const iw = Math.max(1, this.engine.imageWidth || rw);
+      const ih = Math.max(1, this.engine.imageHeight || rh);
+      if (this.maskCanvas.width !== iw || this.maskCanvas.height !== ih) {
+        this.maskCanvas.width = iw;
+        this.maskCanvas.height = ih;
+      }
+    };
+
+    const clearMask = () => {
+      brushCtx.clearRect(0, 0, brushCanvas.width, brushCanvas.height);
+      this.maskCtx.clearRect(0, 0, this.maskCanvas.width, this.maskCanvas.height);
+      this.hasMaskStrokes = false;
+    };
+
+    const closeAllMagicBars = () => {
+      this.activeMagicTool = null;
+      this.outfitPaintMode = false;
+      [barBeauty, barErase, barOutfit].forEach((b) => b.classList.add('hidden'));
+      [btnBeauty, btnErase, btnOutfit].forEach((b) => b.classList.remove('active'));
+      brushCanvas.classList.add('hidden');
+      document.getElementById('btn-outfit-paint').classList.remove('active');
+    };
+
+    const openMagicTool = (tool) => {
+      if (this.activeMagicTool === tool) {
+        closeAllMagicBars();
+        return;
+      }
+      closeAllMagicBars();
+      this.activeMagicTool = tool;
+      if (tool === 'beauty') {
+        barBeauty.classList.remove('hidden');
+        btnBeauty.classList.add('active');
+      } else if (tool === 'erase') {
+        barErase.classList.remove('hidden');
+        btnErase.classList.add('active');
+        syncBrushSize();
+        clearMask();
+        brushCanvas.classList.remove('hidden');
+      } else if (tool === 'outfit') {
+        barOutfit.classList.remove('hidden');
+        btnOutfit.classList.add('active');
+      }
+    };
+
+    btnBeauty.addEventListener('click', () => openMagicTool('beauty'));
+    btnErase.addEventListener('click', () => openMagicTool('erase'));
+    btnOutfit.addEventListener('click', () => openMagicTool('outfit'));
+    document.getElementById('btn-close-beauty').addEventListener('click', closeAllMagicBars);
+    document.getElementById('btn-close-erase').addEventListener('click', closeAllMagicBars);
+    document.getElementById('btn-close-outfit').addEventListener('click', closeAllMagicBars);
+
+    // 1-Click HD Super-Sharpen Toggle
+    btnSharpen.addEventListener('click', () => {
+      const turningOn = this.state.ocr_crisp < 0.5;
+      this.state.ocr_crisp = turningOn ? 0.85 : 0.0;
+      this.state.clarity = turningOn ? Math.max(this.state.clarity, 0.55) : 0.25;
+      this._syncAllControlsToState();
+      this.engine.updateParams({
+        clarity: Math.min(2.0, this.state.clarity + this.state.ocr_crisp * 1.15),
       });
-    }
+      btnSharpen.classList.toggle('active', turningOn);
+      showToast(turningOn ? '✦ HD Super-Sharpen ON!' : 'HD Super-Sharpen OFF', turningOn ? 'vip' : 'info');
+    });
+
+    // Interactive Brush Painting (Magic Eraser + Outfit Paint Area)
+    let isPainting = false;
+    let lastPt = null;
+    const drawBrushAt = (e) => {
+      const rect = brushCanvas.getBoundingClientRect();
+      const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      const bx = nx * brushCanvas.width;
+      const by = ny * brushCanvas.height;
+      const mx = nx * this.maskCanvas.width;
+      const my = ny * this.maskCanvas.height;
+      const brushSz = Number(document.getElementById('sl-brush-size').value) || 32;
+      const scaleM = this.maskCanvas.width / Math.max(1, brushCanvas.width);
+      const isOutfitPaint = this.activeMagicTool === 'outfit';
+
+      brushCtx.lineCap = 'round';
+      brushCtx.lineJoin = 'round';
+      brushCtx.strokeStyle = isOutfitPaint ? 'rgba(16, 185, 129, 0.52)' : 'rgba(225, 29, 72, 0.58)';
+      brushCtx.lineWidth = brushSz;
+
+      this.maskCtx.lineCap = 'round';
+      this.maskCtx.lineJoin = 'round';
+      this.maskCtx.strokeStyle = 'rgba(255, 255, 255, 1)';
+      this.maskCtx.lineWidth = brushSz * scaleM;
+
+      brushCtx.beginPath();
+      this.maskCtx.beginPath();
+      if (lastPt) {
+        brushCtx.moveTo(lastPt.bx, lastPt.by);
+        this.maskCtx.moveTo(lastPt.mx, lastPt.my);
+      } else {
+        brushCtx.moveTo(bx - 0.5, by);
+        this.maskCtx.moveTo(mx - 0.5, my);
+      }
+      brushCtx.lineTo(bx, by);
+      this.maskCtx.lineTo(mx, my);
+      brushCtx.stroke();
+      this.maskCtx.stroke();
+      lastPt = { bx, by, mx, my };
+      this.hasMaskStrokes = true;
+    };
+
+    brushCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      syncBrushSize();
+      isPainting = true;
+      lastPt = null;
+      brushCanvas.setPointerCapture(e.pointerId);
+      drawBrushAt(e);
+    });
+    brushCanvas.addEventListener('pointermove', (e) => {
+      if (!isPainting) return;
+      e.preventDefault();
+      drawBrushAt(e);
+    });
+    window.addEventListener('pointerup', () => {
+      isPainting = false;
+      lastPt = null;
+    });
+
+    document.getElementById('btn-clear-mask').addEventListener('click', clearMask);
+    document.getElementById('btn-outfit-clear').addEventListener('click', clearMask);
+
+    // Push current image before any destructive Magic Studio edit
+    const pushUndo = () => {
+      if (this.currentImageBlob) {
+        this.magicHistory.push(this.currentImageBlob);
+        if (this.magicHistory.length > 8) this.magicHistory.shift();
+        btnMagicUndo.classList.remove('hidden');
+      }
+    };
+
+    btnMagicUndo.addEventListener('click', async () => {
+      if (!this.magicHistory.length) return;
+      const prev = this.magicHistory.pop();
+      if (!this.magicHistory.length) btnMagicUndo.classList.add('hidden');
+      await this._ingestImageBlob(prev);
+      showToast('↶ Undid last magic edit!', 'info');
+    });
+
+    // Beauty Shade Chips + Apply
+    document.querySelectorAll('#blush-shade-group .magic-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        this.beautyShade = chip.dataset.shade;
+        document.querySelectorAll('#blush-shade-group .magic-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      });
+    });
+
+    document.getElementById('btn-apply-beauty').addEventListener('click', async () => {
+      if (!this.currentImageBlob) return showToast('Load a photo first.', 'error');
+      const btn = document.getElementById('btn-apply-beauty');
+      const prevTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Applying…';
+      try {
+        const imgUrl = await this._blobToDataUrl(this.currentImageBlob);
+        const res = await fetch('../api/beauty-retouch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image: imgUrl,
+            blush: Number(document.getElementById('sl-beauty-blush').value),
+            blush_shade: this.beautyShade,
+            lip_tint: Number(document.getElementById('sl-beauty-lip').value),
+            skin_smooth: Number(document.getElementById('sl-beauty-smooth').value),
+            brighten: Number(document.getElementById('sl-beauty-glow').value),
+            sharpen: 0.35,
+          }),
+        }).catch(() => null);
+        if (!res || !res.ok) throw new Error(res ? `HTTP ${res.status}` : 'Backend offline');
+        const data = await res.json();
+        pushUndo();
+        const outBlob = await (await fetch(data.result_image)).blob();
+        await this._ingestImageBlob(outBlob);
+        showToast(`✿ Beauty & ${this.beautyShade} blush applied!`, 'vip');
+      } catch (err) {
+        showToast(`Beauty error: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevTxt;
+      }
+    });
+
+    // Apply Magic Object Eraser
+    document.getElementById('btn-apply-erase').addEventListener('click', async () => {
+      if (!this.currentImageBlob) return showToast('Load a photo first.', 'error');
+      if (!this.hasMaskStrokes) return showToast('Paint over the object you want to erase first!', 'error');
+      const btn = document.getElementById('btn-apply-erase');
+      const prevTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Erasing…';
+      try {
+        const imgUrl = await this._blobToDataUrl(this.currentImageBlob);
+        const maskUrl = this.maskCanvas.toDataURL('image/png');
+        const res = await fetch('../api/magic-erase', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: imgUrl, mask: maskUrl, radius: 9 }),
+        }).catch(() => null);
+        if (!res || !res.ok) throw new Error(res ? `HTTP ${res.status}` : 'Backend offline');
+        const data = await res.json();
+        pushUndo();
+        const outBlob = await (await fetch(data.result_image)).blob();
+        clearMask();
+        await this._ingestImageBlob(outBlob);
+        showToast(`✎ Erased object (${data.erased_pixels} px filled cleanly)!`, 'vip');
+      } catch (err) {
+        showToast(`Eraser error: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevTxt;
+      }
+    });
+
+    // Outfit Studio Style Chips + Paint Toggle + Apply
+    document.querySelectorAll('#outfit-style-group .magic-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        this.outfitStyle = chip.dataset.style;
+        document.querySelectorAll('#outfit-style-group .magic-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      });
+    });
+
+    const btnOutfitPaint = document.getElementById('btn-outfit-paint');
+    btnOutfitPaint.addEventListener('click', () => {
+      this.outfitPaintMode = !this.outfitPaintMode;
+      btnOutfitPaint.classList.toggle('active', this.outfitPaintMode);
+      if (this.outfitPaintMode) {
+        syncBrushSize();
+        brushCanvas.classList.remove('hidden');
+        showToast('Paint over clothes to override auto-detection.', 'info');
+      } else {
+        brushCanvas.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('btn-apply-outfit').addEventListener('click', async () => {
+      if (!this.currentImageBlob) return showToast('Load a photo first.', 'error');
+      const btn = document.getElementById('btn-apply-outfit');
+      const prevTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Restyling…';
+      try {
+        const imgUrl = await this._blobToDataUrl(this.currentImageBlob);
+        const maskUrl = this.hasMaskStrokes ? this.maskCanvas.toDataURL('image/png') : '';
+        const res = await fetch('../api/outfit-change', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image: imgUrl,
+            mask: maskUrl,
+            outfit_style: this.outfitStyle,
+            custom_hex: document.getElementById('outfit-custom-color').value,
+            fabric_finish: document.getElementById('select-fabric-finish').value,
+            strength: 0.88,
+          }),
+        }).catch(() => null);
+        if (!res || !res.ok) throw new Error(res ? `HTTP ${res.status}` : 'Backend offline');
+        const data = await res.json();
+        pushUndo();
+        const outBlob = await (await fetch(data.result_image)).blob();
+        clearMask();
+        await this._ingestImageBlob(outBlob);
+        showToast(`❖ Outfit restyled (${this.outfitStyle.replace('_', ' ')}) — face protected!`, 'vip');
+      } catch (err) {
+        showToast(`Outfit error: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevTxt;
+      }
+    });
 
     // AI Face Identity Restore (Anti-Drift)
     const refBtn = document.getElementById('btn-upload-face-ref');
@@ -637,7 +827,7 @@ class LuminaApp {
         refInput.value = '';
         const norm = await normalizeBlobForUpload(f);
         this.faceRefBlob = norm.bytes;
-        refStatus.innerHTML = `Đã chọn ảnh gốc: <strong>${f.name}</strong>`;
+        refStatus.innerHTML = `Ref face: <strong>${f.name}</strong>`;
         applyBtn.disabled = false;
       });
     }
@@ -652,32 +842,9 @@ class LuminaApp {
         this.preFaceFixBlob = null;
         undoBtn.classList.add('hidden');
         await this._ingestImageBlob(restore);
-        showToast('Đã hoàn tác về ảnh AI trước khi ghép mặt.', 'info');
+        showToast('Restored image before face lock.', 'info');
       });
     }
-  }
-
-  _updateSafeZoneOverlay() {
-    const el = document.getElementById('safe-zone-overlay');
-    if (!el) return;
-    if (!this.safeGridEnabled) {
-      el.classList.add('hidden');
-      return;
-    }
-    const tpl = getTemplateById(this.socialTemplate);
-    const frameW = this.frameEl.clientWidth || 1;
-    const frameH = this.frameEl.clientHeight || 1;
-    const ratio = tpl.ratio || (frameW / Math.max(1, frameH));
-    let w = frameW;
-    let h = w / ratio;
-    if (h > frameH) {
-      h = frameH;
-      w = h * ratio;
-    }
-    const left = (frameW - w) / 2;
-    const top = (frameH - h) / 2;
-    el.innerHTML = `<div class="safe-zone-frame" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;"><span class="safe-zone-label">${tpl.name}</span></div>`;
-    el.classList.remove('hidden');
   }
 
   _getTargetExportParams(isVip) {
@@ -1339,7 +1506,6 @@ class LuminaApp {
       this.engine.setSourceImage(loadedImg);
       this._fitFrameToViewport();
       this._updateMpReadout();
-      this._updateSafeZoneOverlay();
     } finally {
       URL.revokeObjectURL(objUrl);
     }

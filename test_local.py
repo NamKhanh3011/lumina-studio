@@ -55,6 +55,16 @@ def check_ui_and_routing() -> None:
         st, hdr, body = http_get(p)
         assert st == 200 and needle in body, f"{p} failed ({st})"
         assert b'id="lang-select"' in body, f"{p} missing #lang-select"
+        if p == "/photo/":
+            for mid in [b"btn-magic-sharpen", b"btn-magic-beauty", b"btn-magic-erase", b"btn-magic-outfit"]:
+                assert mid in body, f"/photo/ missing {mid}"
+            for old in [b"btn-ocr-scan", b"btn-pixel-loupe", b"btn-safe-grid"]:
+                assert old not in body, f"/photo/ still has {old}"
+        if p == "/video/":
+            for mid in [b"btn-magic-sharpen", b"btn-magic-beauty", b"btn-magic-auto"]:
+                assert mid in body, f"/video/ missing {mid}"
+            for old in [b"btn-ocr-scan", b"btn-pixel-loupe", b"btn-safe-grid"]:
+                assert old not in body, f"/video/ still has {old}"
 
     for p, ct in [("/manifest.webmanifest", "manifest+json"), ("/sw.js", "javascript"), ("/icons/icon-192.png", "image/png")]:
         st, hdr, data = http_get(p)
@@ -168,6 +178,41 @@ def check_free_tiers() -> tuple[bytes, bytes]:
     assert st_fr == 200
     fr_d = json.loads(fr_b)
     assert fr_d["ok"] is True and fr_d["restored_image"].startswith("data:image/jpeg;base64,")
+
+    # Creator Magic Tools: Beauty & Rosy Blush, Magic Object Eraser, Outfit Studio
+    st_bt, _, bt_b = http_post(
+        "/api/beauty-retouch",
+        json.dumps({"image": b64_jpg, "blush": 0.7, "blush_shade": "rose", "lip_tint": 0.5, "skin_smooth": 0.6}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_bt == 200
+    bt_d = json.loads(bt_b)
+    assert bt_d["ok"] is True and bt_d["result_image"].startswith("data:image/jpeg;base64,")
+
+    mask_im = Image.new("RGBA", (320, 240), (0, 0, 0, 0))
+    for mx in range(120, 175):
+        for my in range(90, 145):
+            mask_im.putpixel((mx, my), (255, 255, 255, 255))
+    mask_buf = io.BytesIO()
+    mask_im.save(mask_buf, format="PNG")
+    b64_mask = base64.b64encode(mask_buf.getvalue()).decode("ascii")
+    st_me, _, me_b = http_post(
+        "/api/magic-erase",
+        json.dumps({"image": b64_jpg, "mask": b64_mask, "radius": 8}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_me == 200
+    me_d = json.loads(me_b)
+    assert me_d["ok"] is True and me_d["erased_pixels"] > 0 and me_d["result_image"].startswith("data:image/jpeg;base64,")
+
+    st_of, _, of_b = http_post(
+        "/api/outfit-change",
+        json.dumps({"image": b64_jpg, "outfit_style": "crimson_gala", "fabric_finish": "satin", "strength": 0.88}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_of == 200
+    of_d = json.loads(of_b)
+    assert of_d["ok"] is True and of_d["result_image"].startswith("data:image/jpeg;base64,")
 
     st_png, hdr_png, png_b = http_post(
         "/api/free-enhance?format=png&aspect=ig_post_4x5&target_mp=1.5&ocr_crisp=0.7&frame_style=ig_minimal",

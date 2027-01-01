@@ -12,8 +12,8 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=7">
-  <link rel="stylesheet" href="./css/darkroom.css?v=7">
+  <link rel="stylesheet" href="./css/variables.css?v=8">
+  <link rel="stylesheet" href="./css/darkroom.css?v=8">
 </head>
 <body>
   <div class="app-shell">
@@ -113,10 +113,12 @@
         </button>
       </div>
 
-      <div class="tool-toggle-group" role="group" aria-label="OCR and Pixel inspection tools">
-        <button id="btn-ocr-scan" class="tool-toggle-btn" type="button" title="Scan text &amp; high-detail sharpness zones">OCR Scan</button>
-        <button id="btn-pixel-loupe" class="tool-toggle-btn" type="button" title="400% pixel magnifier loupe">Pixel Loupe</button>
-        <button id="btn-safe-grid" class="tool-toggle-btn" type="button" title="Toggle IG/FB/TikTok safe-zone guide">Safe Grid</button>
+      <div class="tool-toggle-group" role="group" aria-label="Creator Magic Studio tools">
+        <button id="btn-magic-sharpen" class="tool-toggle-btn magic-sharpen" type="button" title="1-Click HD Super-Sharpen &amp; Detail Boost">&#10022; HD Sharpen</button>
+        <button id="btn-magic-beauty" class="tool-toggle-btn magic-beauty" type="button" title="Portrait Skin Smooth, Rosy Cheek Blush &amp; Lip Tint">&#10047; Beauty &amp; Blush</button>
+        <button id="btn-magic-erase" class="tool-toggle-btn magic-erase" type="button" title="Brush over unwanted objects to erase seamlessly">&#9998; Magic Eraser</button>
+        <button id="btn-magic-outfit" class="tool-toggle-btn magic-outfit" type="button" title="Restyle clothing &amp; fabric finish (face protected)">&#10070; Outfit Studio</button>
+        <button id="btn-magic-undo" class="tool-toggle-btn undo-btn hidden" type="button" title="Undo last magic edit">&#8630; Undo</button>
       </div>
     </div>
 
@@ -152,12 +154,62 @@
             <span id="light-orb-label" class="light-orb-label">KEY 0.28, 0.24</span>
           </div>
 
-          <!-- OCR Zones, Social Safe-Zone Grid & 400% Pixel Loupe -->
-          <div id="ocr-overlay" class="ocr-overlay hidden" aria-hidden="true"></div>
-          <div id="safe-zone-overlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
-          <div id="pixel-loupe" class="pixel-loupe hidden" aria-hidden="true">
-            <canvas id="loupe-canvas" width="112" height="112"></canvas>
-            <div id="loupe-info" class="loupe-info">0,0 &bull; #000000</div>
+          <!-- Interactive Magic Eraser & Outfit Brush Canvas -->
+          <canvas id="brush-canvas" class="brush-canvas hidden" aria-label="Paint mask on photo"></canvas>
+        </div>
+
+        <!-- Floating Magic Studio Bars (Compact, Zero Viewport Clutter) -->
+        <div id="magic-bar-beauty" class="magic-bar hidden" role="region" aria-label="Beauty and blush controls">
+          <div class="magic-bar-row">
+            <span class="magic-bar-title">&#10047; Beauty &amp; Blush</span>
+            <div id="blush-shade-group" class="magic-chip-group">
+              <button class="magic-chip active" type="button" data-shade="rose">Rose</button>
+              <button class="magic-chip" type="button" data-shade="peach">Peach</button>
+              <button class="magic-chip" type="button" data-shade="coral">Coral</button>
+              <button class="magic-chip" type="button" data-shade="berry">Berry</button>
+            </div>
+            <label class="magic-slider-item">Blush <input id="sl-beauty-blush" type="range" min="0" max="1" step="0.05" value="0.55"></label>
+            <label class="magic-slider-item">Lip <input id="sl-beauty-lip" type="range" min="0" max="1" step="0.05" value="0.40"></label>
+            <label class="magic-slider-item">Smooth <input id="sl-beauty-smooth" type="range" min="0" max="1" step="0.05" value="0.50"></label>
+            <label class="magic-slider-item">Glow <input id="sl-beauty-glow" type="range" min="0" max="1" step="0.05" value="0.25"></label>
+            <button id="btn-apply-beauty" class="magic-apply-btn rose" type="button">Apply Beauty</button>
+            <button id="btn-close-beauty" class="magic-close-btn" type="button">Close</button>
+          </div>
+        </div>
+
+        <div id="magic-bar-erase" class="magic-bar hidden" role="region" aria-label="Magic object eraser controls">
+          <div class="magic-bar-row">
+            <span class="magic-bar-title">&#9998; Magic Eraser</span>
+            <span class="magic-hint">Paint over unwanted objects to erase</span>
+            <label class="magic-slider-item">Brush <input id="sl-brush-size" type="range" min="10" max="80" step="2" value="32"></label>
+            <button id="btn-clear-mask" class="magic-chip" type="button">Clear Mask</button>
+            <button id="btn-apply-erase" class="magic-apply-btn crimson" type="button">Erase Object</button>
+            <button id="btn-close-erase" class="magic-close-btn" type="button">Done</button>
+          </div>
+        </div>
+
+        <div id="magic-bar-outfit" class="magic-bar hidden" role="region" aria-label="Outfit studio controls">
+          <div class="magic-bar-row">
+            <span class="magic-bar-title">&#10070; Outfit Studio</span>
+            <div id="outfit-style-group" class="magic-chip-group">
+              <button class="magic-chip active" type="button" data-style="black_suit">Black Suit</button>
+              <button class="magic-chip" type="button" data-style="crisp_white">Crisp White</button>
+              <button class="magic-chip" type="button" data-style="crimson_gala">Crimson</button>
+              <button class="magic-chip" type="button" data-style="royal_denim">Denim</button>
+              <button class="magic-chip" type="button" data-style="emerald_velvet">Emerald</button>
+              <button class="magic-chip" type="button" data-style="custom">Custom</button>
+            </div>
+            <input id="outfit-custom-color" class="magic-color-input" type="color" value="#1e3a8a" title="Custom outfit color">
+            <select id="select-fabric-finish" class="magic-select" aria-label="Fabric finish">
+              <option value="matte">Matte</option>
+              <option value="satin">Satin</option>
+              <option value="denim">Denim</option>
+              <option value="pinstripe">Pinstripe</option>
+            </select>
+            <button id="btn-outfit-paint" class="magic-chip" type="button">Paint Area</button>
+            <button id="btn-outfit-clear" class="magic-chip" type="button">Clear</button>
+            <button id="btn-apply-outfit" class="magic-apply-btn emerald" type="button">Apply Outfit</button>
+            <button id="btn-close-outfit" class="magic-close-btn" type="button">Close</button>
           </div>
         </div>
 
@@ -248,7 +300,7 @@
 
             <div class="slider-row">
               <div class="slider-meta">
-                <label class="slider-label" for="slider-ocr-crisp">OCR Ultra-Crisp Deblur</label>
+                <label class="slider-label" for="slider-ocr-crisp">HD Detail Sharpen</label>
                 <span id="val-ocr-crisp" class="slider-val">0.00</span>
               </div>
               <input id="slider-ocr-crisp" class="optical-slider" type="range" min="0" max="1" step="0.01" value="0.00">
@@ -300,10 +352,9 @@
             </div>
 
             <div class="sub-label" style="margin-top:12px;">
-              <span>OCR / Megapixel Precision</span>
+              <span>Megapixel Precision</span>
               <span id="mp-live-readout" class="mono accent-text">&mdash;</span>
             </div>
-            <div id="ocr-metrics-bar" class="ocr-metrics-bar">Click OCR Scan to measure sharpness &amp; detail zones.</div>
 
             <div class="sub-label" style="margin-top:10px;">
               <span>IG / FB / TikTok Templates</span>
@@ -606,6 +657,6 @@
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./js/app.js?v=7"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </body>
 </html>

@@ -14,7 +14,6 @@ import {
   VIDEO_MP_PRESETS,
   getTemplateById,
   computeExactDimensions,
-  scanCanvasOcrZones,
 } from '../../shared/presets.js?v=1';
 import { initI18n } from '../../shared/i18n.js?v=1';
 
@@ -26,6 +25,7 @@ const DEFAULT_STATE = {
   warmth: 0.08,
   clarity: 0.25,
   ocrCrisp: 0.15,
+  beauty: 0.0,
   lut: 'cyber_neon',
   halation: 0.35,
   spotlight: 0.30,
@@ -64,8 +64,6 @@ let customH = 1920;
 let videoFormat = 'auto';
 let exportFps = 30;
 let exportBitrate = 8;
-let loupeEnabled = false;
-let safeGridEnabled = false;
 
 // DOM refs
 const videoEl = document.getElementById('source-video');
@@ -163,7 +161,6 @@ function syncCanvasResolution() {
     canvasEl.height = outH;
   }
   updateMpReadout();
-  updateSafeZoneOverlay();
 }
 
 function getExportDims(isVip) {
@@ -193,29 +190,6 @@ function updateMpReadout() {
   if (!el) return;
   const { dims } = getExportDims(Boolean(checkout.isActive));
   el.textContent = `${dims.width}×${dims.height} • ${dims.megapixels} MP`;
-}
-
-function updateSafeZoneOverlay() {
-  const el = document.getElementById('safe-zone-overlay');
-  if (!el) return;
-  if (!safeGridEnabled) {
-    el.classList.add('hidden');
-    return;
-  }
-  const tpl = getTemplateById(state.aspect);
-  const vw = viewportEl.clientWidth || 1;
-  const vh = viewportEl.clientHeight || 1;
-  const ratio = tpl.ratio || (vw / Math.max(1, vh));
-  let w = vw;
-  let h = w / ratio;
-  if (h > vh) {
-    h = vh;
-    w = h * ratio;
-  }
-  const left = (vw - w) / 2;
-  const top = (vh - h) / 2;
-  el.innerHTML = `<div class="safe-zone-frame" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;"><span class="safe-zone-label">${tpl.name}</span></div>`;
-  el.classList.remove('hidden');
 }
 
 function drawProceduralFallback(t) {
@@ -337,6 +311,7 @@ function syncSliders() {
     ['sl-warmth', 'out-warmth', state.warmth, (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`],
     ['sl-clarity', 'out-clarity', state.clarity, (v) => `${Math.round(v * 100)}%`],
     ['sl-ocr-crisp', 'out-ocr-crisp', state.ocrCrisp, (v) => `${Math.round(v * 100)}%`],
+    ['sl-beauty', 'out-beauty', state.beauty, (v) => `${Math.round(v * 100)}%`],
     ['sl-halation', 'out-halation', state.halation, (v) => `${Math.round(v * 100)}%`],
     ['sl-spotlight', 'out-spotlight', state.spotlight, (v) => `${Math.round(v * 100)}%`],
     ['sl-grain', 'out-grain', state.grain, (v) => `${Math.round(v * 100)}%`],
@@ -476,76 +451,37 @@ function initPresetAndSocialUI() {
     }
   });
 
-  // OCR Scan on Current Frame
-  const ocrBtn = document.getElementById('btn-ocr-scan');
-  const ocrOverlay = document.getElementById('ocr-overlay');
-  const ocrMetrics = document.getElementById('ocr-metrics-bar');
-  ocrBtn.addEventListener('click', () => {
-    const already = !ocrOverlay.classList.contains('hidden') && ocrBtn.classList.contains('active');
-    if (already) {
-      ocrOverlay.classList.add('hidden');
-      ocrBtn.classList.remove('active');
-      return;
-    }
-    const data = scanCanvasOcrZones(canvasEl);
-    ocrOverlay.innerHTML = '';
-    for (const z of (data.zones || [])) {
-      const box = document.createElement('div');
-      box.className = 'ocr-box';
-      box.style.left = `${(z.x * 100).toFixed(2)}%`;
-      box.style.top = `${(z.y * 100).toFixed(2)}%`;
-      box.style.width = `${(z.w * 100).toFixed(2)}%`;
-      box.style.height = `${(z.h * 100).toFixed(2)}%`;
-      box.innerHTML = `<span class="ocr-box-tag">${z.label} ${z.sharpness}%</span>`;
-      ocrOverlay.appendChild(box);
-    }
-    ocrOverlay.classList.remove('hidden');
-    ocrBtn.classList.add('active');
-    ocrMetrics.innerHTML = `<strong>${data.width}×${data.height}</strong> (${data.megapixels} MP) • Sharpness <strong>${data.sharpness_score}/100</strong> • ${(data.zones || []).length} zones`;
-    showToast(`Frame OCR: ${data.megapixels} MP • Sharpness ${data.sharpness_score}/100`, 'info');
+  // 3 Instant 60fps Creator Magic Buttons
+  const btnSharpen = document.getElementById('btn-magic-sharpen');
+  btnSharpen.addEventListener('click', () => {
+    const on = state.ocrCrisp < 0.5;
+    state.ocrCrisp = on ? 0.85 : 0.15;
+    state.clarity = on ? 0.55 : 0.25;
+    syncSliders();
+    btnSharpen.classList.toggle('active', on);
+    showToast(on ? '✦ HD Super-Sharpen ON!' : 'HD Super-Sharpen reset', on ? 'vip' : 'info');
   });
 
-  // 400% Pixel Loupe
-  const loupeBtn = document.getElementById('btn-pixel-loupe');
-  const loupeEl = document.getElementById('pixel-loupe');
-  const loupeCanvas = document.getElementById('loupe-canvas');
-  const loupeInfo = document.getElementById('loupe-info');
-  const loupeCtx = loupeCanvas.getContext('2d');
-  loupeBtn.addEventListener('click', () => {
-    loupeEnabled = !loupeEnabled;
-    loupeBtn.classList.toggle('active', loupeEnabled);
-    loupeEl.classList.toggle('hidden', !loupeEnabled);
-  });
-  viewportEl.addEventListener('pointermove', (e) => {
-    if (!loupeEnabled) return;
-    const rect = canvasEl.getBoundingClientRect();
-    const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
-    const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
-    const sx = Math.min(canvasEl.width - 1, Math.max(0, Math.floor(nx * canvasEl.width)));
-    const sy = Math.min(canvasEl.height - 1, Math.max(0, Math.floor(ny * canvasEl.height)));
-    const patch = 15;
-    const half = Math.floor(patch / 2);
-    loupeCtx.imageSmoothingEnabled = false;
-    loupeCtx.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
-    loupeCtx.drawImage(canvasEl, Math.max(0, sx - half), Math.max(0, sy - half), patch, patch, 0, 0, loupeCanvas.width, loupeCanvas.height);
-    const mid = loupeCanvas.width / 2;
-    loupeCtx.strokeStyle = 'rgba(34,211,238,0.9)';
-    loupeCtx.strokeRect(mid - 4, mid - 4, 8, 8);
-    try {
-      const px = loupeCtx.getImageData(mid, mid, 1, 1).data;
-      const hex = `#${[px[0], px[1], px[2]].map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
-      loupeInfo.textContent = `${sx},${sy} • ${hex}`;
-    } catch {
-      loupeInfo.textContent = `${sx},${sy}`;
-    }
+  const btnBeauty = document.getElementById('btn-magic-beauty');
+  btnBeauty.addEventListener('click', () => {
+    const on = state.beauty < 0.3;
+    state.beauty = on ? 0.65 : 0.0;
+    syncSliders();
+    btnBeauty.classList.toggle('active', on);
+    showToast(on ? '✿ Beauty & Rosy Blush Glow ON!' : 'Beauty & Blush OFF', on ? 'vip' : 'info');
   });
 
-  // Safe Grid Toggle
-  const safeBtn = document.getElementById('btn-safe-grid');
-  safeBtn.addEventListener('click', () => {
-    safeGridEnabled = !safeGridEnabled;
-    safeBtn.classList.toggle('active', safeGridEnabled);
-    updateSafeZoneOverlay();
+  const btnAuto = document.getElementById('btn-magic-auto');
+  btnAuto.addEventListener('click', () => {
+    const preset = VIRAL_PRESETS.find((p) => p.id === 'teal_orange') || VIRAL_PRESETS[0];
+    Object.assign(state, preset.video);
+    state.beauty = Math.max(state.beauty, 0.25);
+    syncSliders();
+    syncLutChips();
+    updateSplitAndOrbUI();
+    btnAuto.classList.add('active');
+    setTimeout(() => btnAuto.classList.remove('active'), 1400);
+    showToast('★ Auto Cinema Grade applied!', 'vip');
   });
 }
 
@@ -586,6 +522,7 @@ bindSlider('sl-saturation', 'out-saturation', 'saturation', (v) => `${v >= 0 ? '
 bindSlider('sl-warmth', 'out-warmth', 'warmth', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`);
 bindSlider('sl-clarity', 'out-clarity', 'clarity', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-ocr-crisp', 'out-ocr-crisp', 'ocrCrisp', (v) => `${Math.round(v * 100)}%`);
+bindSlider('sl-beauty', 'out-beauty', 'beauty', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-halation', 'out-halation', 'halation', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-spotlight', 'out-spotlight', 'spotlight', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-grain', 'out-grain', 'grain', (v) => `${Math.round(v * 100)}%`);
@@ -750,7 +687,6 @@ window.addEventListener('pointermove', (e) => {
   updateSplitAndOrbUI();
 });
 window.addEventListener('pointerup', () => { dragTarget = null; });
-window.addEventListener('resize', () => updateSafeZoneOverlay());
 
 // Exports
 async function runExport(isVip) {

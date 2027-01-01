@@ -367,6 +367,326 @@ def restore_face_identity(
     }
 
 
+def _hex_to_bgr(hex_str: str, default: Tuple[int, int, int] = (30, 25, 24)) -> Tuple[int, int, int]:
+    s = str(hex_str or "").strip().lstrip("#")
+    if len(s) == 6:
+        try:
+            r = int(s[0:2], 16)
+            g = int(s[2:4], 16)
+            b = int(s[4:6], 16)
+            return (b, g, r)
+        except ValueError:
+            pass
+    return default
+
+
+def _encode_result_jpg_url(img_bgr: np.ndarray, quality: int = 94) -> str:
+    ok, buf = cv2.imencode(".jpg", img_bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise RuntimeError("Failed to encode result JPEG")
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def apply_beauty_retouch(
+    image_bytes: bytes,
+    blush: float = 0.55,
+    blush_shade: str = "rose",
+    lip_tint: float = 0.40,
+    skin_smooth: float = 0.50,
+    brighten: float = 0.25,
+    sharpen: float = 0.35,
+) -> Dict[str, Any]:
+    """Portrait beauty: bilateral skin smooth (eyes/hair protected), rosy cheek blush, lip tint & glow."""
+    img_bgr = decode_image(image_bytes)
+    h, w = img_bgr.shape[:2]
+    (fx, fy, fw, fh), detected = _detect_primary_face(img_bgr)
+
+    blush = _clamp(blush, 0.0, 1.0)
+    lip_tint = _clamp(lip_tint, 0.0, 1.0)
+    skin_smooth = _clamp(skin_smooth, 0.0, 1.0)
+    brighten = _clamp(brighten, 0.0, 1.0)
+    sharpen = _clamp(sharpen, 0.0, 1.0)
+
+    out_f = img_bgr.astype(np.float32)
+
+    # 1) Face oval mask + YCrCb skin mask protecting eyes/hair edges
+    ycrcb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2YCrCb)
+    skin_raw = cv2.inRange(ycrcb, np.array([35, 130, 75]), np.array([255, 178, 132])).astype(np.float32) / 255.0
+
+    face_oval = np.zeros((h, w), dtype=np.float32)
+    cv2.ellipse(
+        face_oval,
+        (int(fx + fw * 0.5), int(fy + fh * 0.54)),
+        (max(8, int(fw * 0.48)), max(8, int(fh * 0.58))),
+        0, 0, 360, 1.0, -1, lineType=cv2.LINE_AA,
+    )
+    face_oval = cv2.GaussianBlur(face_oval, (0, 0), sigmaX=max(3.0, min(fw, fh) * 0.06))
+
+    # Combine detected skin mask with gentle face oval fallback (handles stylized/dark/cool photos)
+    skin_area = float(np.sum(skin_raw * face_oval))
+    oval_area = max(1.0, float(np.sum(face_oval)))
+    if skin_area / oval_area > 0.14:
+        skin_mask = cv2.GaussianBlur(skin_raw, (0, 0), sigmaX=2.5) * face_oval
+    else:
+        skin_mask = face_oval * 0.72
+
+    # Edge magnitude protection so eyelashes, brows, and hair stay razor sharp
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    edge = np.clip(np.sqrt(gx * gx + gy * gy) * 3.0, 0.0, 1.0)
+    smooth_mask = np.clip(skin_mask * (1.0 - edge * 0.85), 0.0, 1.0)
+
+    # 2) Edge-preserving bilateral skin smoothing
+    if skin_smooth > 0.02:
+        d = 7
+        sig_col = 24.0 + 44.0 * skin_smooth
+        sig_spc = 18.0 + 26.0 * skin_smooth
+        smoothed = cv2.bilateralFilter(img_bgr, d=d, sigmaColor=sig_col, sigmaSpace=sig_spc).astype(np.float32)
+        alpha_s = (smooth_mask * (0.78 * skin_smooth))[..., None]
+        out_f = out_f * (1.0 - alpha_s) + smoothed * alpha_s
+
+    # 3) Radiant skin brightening
+    if brighten > 0.02:
+        lift = 1.0 + 0.18 * brighten * smooth_mask[..., None]
+        out_f = np.clip(out_f * lift + (9.0 * brighten * smooth_mask[..., None]), 0.0, 255.0)
+
+    # 4) Soft Gaussian rosy cheek blush (BGR shades)
+    shade_palettes = {
+        "rose": (132.0, 108.0, 236.0),
+        "peach": (122.0, 158.0, 244.0),
+        "coral": (110.0, 118.0, 248.0),
+        "berry": (134.0, 68.0, 198.0),
+    }
+    if blush > 0.02:
+        b_col = np.array(shade_palettes.get(str(blush_shade).lower(), shade_palettes["rose"]), dtype=np.float32)
+        blush_mask = np.zeros((h, w), dtype=np.float32)
+        rx = max(6, int(round(fw * 0.145)))
+        ry = max(5, int(round(fh * 0.095)))
+        cy = int(round(fy + fh * 0.58))
+        cv2.ellipse(blush_mask, (int(round(fx + fw * 0.25)), cy), (rx, ry), -10, 0, 360, 1.0, -1, lineType=cv2.LINE_AA)
+        cv2.ellipse(blush_mask, (int(round(fx + fw * 0.75)), cy), (rx, ry), 10, 0, 360, 1.0, -1, lineType=cv2.LINE_AA)
+        blush_mask = cv2.GaussianBlur(blush_mask, (0, 0), sigmaX=max(4.0, fw * 0.085))
+        b_alpha = np.clip(blush_mask * (0.36 * blush), 0.0, 0.55)[..., None]
+        out_f = out_f * (1.0 - b_alpha) + b_col[None, None, :] * b_alpha
+
+    # 5) Subtle warm-rose lip tint
+    if lip_tint > 0.02:
+        lip_col = np.array(shade_palettes.get(str(blush_shade).lower(), shade_palettes["rose"]), dtype=np.float32)
+        lip_mask = np.zeros((h, w), dtype=np.float32)
+        cv2.ellipse(
+            lip_mask,
+            (int(round(fx + fw * 0.50)), int(round(fy + fh * 0.80))),
+            (max(4, int(round(fw * 0.15))), max(3, int(round(fh * 0.06)))),
+            0, 0, 360, 1.0, -1, lineType=cv2.LINE_AA,
+        )
+        lip_mask = cv2.GaussianBlur(lip_mask, (0, 0), sigmaX=max(2.0, fw * 0.028))
+        l_alpha = np.clip(lip_mask * (0.42 * lip_tint), 0.0, 0.62)[..., None]
+        out_f = out_f * (1.0 - l_alpha) + lip_col[None, None, :] * l_alpha
+
+    out_bgr = np.clip(out_f, 0, 255).astype(np.uint8)
+    if sharpen > 0.02:
+        out_bgr = apply_ocr_crisp(out_bgr, sharpen * 0.65)
+
+    return {
+        "ok": True,
+        "width": int(w),
+        "height": int(h),
+        "face_detected": bool(detected),
+        "blush_shade": str(blush_shade).lower(),
+        "result_image": _encode_result_jpg_url(out_bgr),
+    }
+
+
+def apply_magic_erase(image_bytes: bytes, mask_bytes: bytes, radius: int = 8) -> Dict[str, Any]:
+    """Texture-aware object removal combining Telea + Navier-Stokes inpainting + local grain."""
+    img_bgr = decode_image(image_bytes)
+    h, w = img_bgr.shape[:2]
+
+    arr = np.frombuffer(mask_bytes, dtype=np.uint8)
+    raw_mask = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
+    if raw_mask is None:
+        raise ValueError("Invalid mask image")
+
+    if raw_mask.ndim == 3:
+        if raw_mask.shape[2] == 4:
+            # Prefer alpha channel when transparent canvas mask is sent, else luminance
+            gray_m = raw_mask[:, :, 3] if np.std(raw_mask[:, :, 3]) > 2 else cv2.cvtColor(raw_mask[:, :, :3], cv2.COLOR_BGR2GRAY)
+        else:
+            gray_m = cv2.cvtColor(raw_mask, cv2.COLOR_BGR2GRAY)
+    else:
+        gray_m = raw_mask
+
+    if gray_m.shape[:2] != (h, w):
+        gray_m = cv2.resize(gray_m, (w, h), interpolation=cv2.INTER_NEAREST)
+
+    _, mask_bin = cv2.threshold(gray_m, 30, 255, cv2.THRESH_BINARY)
+    erased_pixels = int(np.count_nonzero(mask_bin))
+    if erased_pixels == 0:
+        return {
+            "ok": True,
+            "width": int(w),
+            "height": int(h),
+            "erased_pixels": 0,
+            "result_image": _encode_result_jpg_url(img_bgr),
+        }
+
+    dilate_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    mask_dil = cv2.dilate(mask_bin, dilate_k, iterations=1)
+    rad = int(_clamp(float(radius), 3.0, 20.0))
+
+    telea = cv2.inpaint(img_bgr, mask_dil, rad, cv2.INPAINT_TELEA).astype(np.float32)
+    ns = cv2.inpaint(img_bgr, mask_dil, rad, cv2.INPAINT_NS).astype(np.float32)
+    blended = telea * 0.62 + ns * 0.38
+
+    # Synthesize subtle local film/sensor grain matching surrounding border ring
+    ring_outer = cv2.dilate(mask_dil, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21)), iterations=1)
+    ring = (ring_outer > 0) & (mask_dil == 0)
+    if np.count_nonzero(ring) > 30:
+        border_vals = img_bgr[ring].astype(np.float32)
+        blur_ref = cv2.GaussianBlur(img_bgr, (5, 5), 0)[ring].astype(np.float32)
+        noise_std = float(np.clip(np.std(border_vals - blur_ref), 0.5, 9.0))
+        rng = np.random.default_rng(1337)
+        grain = rng.normal(0.0, noise_std * 0.65, (h, w, 1)).astype(np.float32)
+        blended += grain
+
+    soft = (cv2.GaussianBlur(mask_dil.astype(np.float32) / 255.0, (0, 0), sigmaX=2.2))[..., None]
+    out_bgr = np.clip(img_bgr.astype(np.float32) * (1.0 - soft) + blended * soft, 0, 255).astype(np.uint8)
+    return {
+        "ok": True,
+        "width": int(w),
+        "height": int(h),
+        "erased_pixels": erased_pixels,
+        "result_image": _encode_result_jpg_url(out_bgr),
+    }
+
+
+def apply_outfit_change(
+    image_bytes: bytes,
+    mask_bytes: bytes | None = None,
+    outfit_style: str = "black_suit",
+    custom_hex: str = "#18191e",
+    fabric_finish: str = "matte",
+    strength: float = 0.88,
+) -> Dict[str, Any]:
+    """Garment segmentation & luminance-preserving outfit restyling (face/hair 100% protected)."""
+    img_bgr = decode_image(image_bytes)
+    h, w = img_bgr.shape[:2]
+    (fx, fy, fw, fh), _ = _detect_primary_face(img_bgr)
+    strength = _clamp(strength, 0.1, 1.0)
+
+    # Strictly protect face, hair, and head area
+    protect_mask = np.zeros((h, w), dtype=np.float32)
+    cv2.ellipse(
+        protect_mask,
+        (int(fx + fw * 0.5), int(fy + fh * 0.48)),
+        (max(10, int(fw * 0.68)), max(10, int(fh * 0.72))),
+        0, 0, 360, 1.0, -1, lineType=cv2.LINE_AA,
+    )
+    protect_mask = cv2.GaussianBlur(protect_mask, (0, 0), sigmaX=max(3.0, fw * 0.05))
+
+    garment_mask = None
+    if mask_bytes:
+        arr = np.frombuffer(mask_bytes, dtype=np.uint8)
+        raw_m = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
+        if raw_m is not None:
+            if raw_m.ndim == 3:
+                gm = raw_m[:, :, 3] if (raw_m.shape[2] == 4 and np.std(raw_m[:, :, 3]) > 2) else cv2.cvtColor(raw_m[:, :, :3], cv2.COLOR_BGR2GRAY)
+            else:
+                gm = raw_m
+            if gm.shape[:2] != (h, w):
+                gm = cv2.resize(gm, (w, h), interpolation=cv2.INTER_NEAREST)
+            if np.count_nonzero(gm > 30) > 50:
+                garment_mask = (gm > 30).astype(np.float32)
+
+    if garment_mask is None:
+        # Fast downscaled GrabCut on torso region below face
+        work = _resize_max_side(img_bgr, 360)
+        wh, ww = work.shape[:2]
+        sx, sy = ww / float(w), wh / float(h)
+        y0 = max(1, min(wh - 12, int(round((fy + fh * 1.06) * sy))))
+        x0 = max(1, int(round((fx - fw * 1.05) * sx)))
+        x1 = min(ww - 2, int(round((fx + fw * 2.05) * sx)))
+        rw = max(16, x1 - x0)
+        rh = max(16, (wh - 2) - y0)
+
+        gc_mask = np.zeros((wh, ww), dtype=np.uint8)
+        try:
+            bg_m = np.zeros((1, 65), np.float64)
+            fg_m = np.zeros((1, 65), np.float64)
+            cv2.grabCut(work, gc_mask, (x0, y0, rw, rh), bg_m, fg_m, 3, cv2.GC_INIT_WITH_RECT)
+            fg_small = np.where((gc_mask == cv2.GC_FGD) | (gc_mask == cv2.GC_PR_FGD), 1.0, 0.0).astype(np.float32)
+        except Exception:
+            fg_small = np.zeros((wh, ww), dtype=np.float32)
+
+        if float(np.sum(fg_small)) < (wh * ww * 0.025):
+            # Clean shoulder-torso trapezoid fallback
+            fg_small = np.zeros((wh, ww), dtype=np.float32)
+            pts = np.array([
+                [max(0, x0 + int(rw * 0.14)), y0],
+                [min(ww - 1, x1 - int(rw * 0.14)), y0],
+                [min(ww - 1, x1), wh - 1],
+                [max(0, x0), wh - 1],
+            ], dtype=np.int32)
+            cv2.fillConvexPoly(fg_small, pts, 1.0)
+        garment_mask = cv2.resize(fg_small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+    # Subtract protected face/head and feather edges
+    garment_mask = np.clip(garment_mask * (1.0 - protect_mask), 0.0, 1.0)
+    garment_mask = cv2.GaussianBlur(garment_mask, (0, 0), sigmaX=max(2.5, min(w, h) * 0.008))
+
+    # Outfit color palette (BGR)
+    styles = {
+        "black_suit": (30, 26, 24),
+        "crisp_white": (242, 238, 236),
+        "crimson_gala": (57, 18, 159),
+        "royal_denim": (110, 58, 30),
+        "emerald_velvet": (70, 95, 6),
+        "custom": _hex_to_bgr(custom_hex),
+    }
+    style_key = str(outfit_style or "black_suit").lower()
+    target_bgr = np.array(styles.get(style_key, styles["black_suit"]), dtype=np.float32) / 255.0
+
+    # Preserve original 3D cloth folds & highlights via luminance-driven tinting
+    img_f = img_bgr.astype(np.float32) / 255.0
+    luma = (0.114 * img_f[:, :, 0] + 0.587 * img_f[:, :, 1] + 0.299 * img_f[:, :, 2])
+    norm_l = np.clip(luma / max(0.18, float(np.percentile(luma, 92))), 0.08, 1.25)
+
+    # Apply fabric finish modifiers
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    finish = str(fabric_finish or "matte").lower()
+    if finish == "satin":
+        fold_sheen = np.power(np.clip(norm_l, 0.0, 1.2), 1.45) * 1.22
+        recolored = np.clip(target_bgr[None, None, :] * fold_sheen[..., None] + np.power(np.clip(luma, 0.0, 1.0), 3.0)[..., None] * 0.25, 0.0, 1.0)
+    elif finish == "denim":
+        weave = 1.0 + 0.07 * np.sin((xx + yy) * 1.15)
+        recolored = np.clip(target_bgr[None, None, :] * (0.35 + 0.85 * norm_l[..., None]) * weave[..., None], 0.0, 1.0)
+    elif finish == "pinstripe":
+        stripe = np.where((np.mod(xx, 18.0) < 1.6), 1.28, 0.96).astype(np.float32)
+        recolored = np.clip(target_bgr[None, None, :] * (0.30 + 0.88 * norm_l[..., None]) * stripe[..., None], 0.0, 1.0)
+    else:
+        recolored = np.clip(target_bgr[None, None, :] * (0.28 + 0.92 * norm_l[..., None]), 0.0, 1.0)
+
+    # Slight contrast stretch for crisp white vs dark suit realism
+    if style_key == "crisp_white":
+        recolored = np.clip(0.32 + 0.68 * recolored, 0.0, 1.0)
+    elif style_key == "black_suit":
+        recolored = np.clip(recolored * 0.52, 0.0, 1.0)
+
+    alpha = np.clip(garment_mask * strength, 0.0, 1.0)[..., None]
+    out_f = img_f * (1.0 - alpha) + recolored * alpha
+    out_bgr = np.clip(out_f * 255.0, 0, 255).astype(np.uint8)
+
+    return {
+        "ok": True,
+        "width": int(w),
+        "height": int(h),
+        "outfit_style": style_key,
+        "fabric_finish": finish,
+        "result_image": _encode_result_jpg_url(out_bgr),
+    }
+
+
 def decode_image(image_bytes: bytes) -> np.ndarray:
     """Decode raw JPEG/PNG/WEBP image bytes to BGR uint8 ndarray."""
     if not image_bytes:

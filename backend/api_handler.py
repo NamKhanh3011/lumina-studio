@@ -258,6 +258,78 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._send_json(200, res)
                 return
 
+            if route == "/api/beauty-retouch":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                s = str(payload.get("image") or "").strip()
+                if "," in s and s.startswith("data:"):
+                    s = s.split(",", 1)[1]
+                img_bytes = base64.b64decode(s) if s else b""
+                if not img_bytes:
+                    self._send_json(400, {"error": "missing_image", "message": "image field required."})
+                    return
+                res = vision_engine.apply_beauty_retouch(
+                    img_bytes,
+                    blush=float(payload.get("blush", 0.55)),
+                    blush_shade=str(payload.get("blush_shade", "rose")),
+                    lip_tint=float(payload.get("lip_tint", 0.40)),
+                    skin_smooth=float(payload.get("skin_smooth", 0.50)),
+                    brighten=float(payload.get("brighten", 0.25)),
+                    sharpen=float(payload.get("sharpen", 0.35)),
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/magic-erase":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                def _dec_b64(val: Any) -> bytes:
+                    t = str(val or "").strip()
+                    if "," in t and t.startswith("data:"):
+                        t = t.split(",", 1)[1]
+                    return base64.b64decode(t) if t else b""
+                img_bytes = _dec_b64(payload.get("image"))
+                mask_bytes = _dec_b64(payload.get("mask"))
+                if not img_bytes or not mask_bytes:
+                    self._send_json(400, {"error": "missing_payload", "message": "Both image and mask are required."})
+                    return
+                res = vision_engine.apply_magic_erase(img_bytes, mask_bytes, radius=int(payload.get("radius", 8)))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/outfit-change":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                def _dec_b64_o(val: Any) -> bytes:
+                    t = str(val or "").strip()
+                    if "," in t and t.startswith("data:"):
+                        t = t.split(",", 1)[1]
+                    return base64.b64decode(t) if t else b""
+                img_bytes = _dec_b64_o(payload.get("image"))
+                mask_bytes = _dec_b64_o(payload.get("mask")) or None
+                if not img_bytes:
+                    self._send_json(400, {"error": "missing_image", "message": "image field required."})
+                    return
+                res = vision_engine.apply_outfit_change(
+                    img_bytes,
+                    mask_bytes=mask_bytes,
+                    outfit_style=str(payload.get("outfit_style", "black_suit")),
+                    custom_hex=str(payload.get("custom_hex", "#18191e")),
+                    fabric_finish=str(payload.get("fabric_finish", "matte")),
+                    strength=float(payload.get("strength", 0.88)),
+                )
+                self._send_json(200, res)
+                return
+
             if route == "/api/free-enhance":
                 raw = self._read_body()
                 if not raw:
