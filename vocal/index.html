@@ -7,8 +7,8 @@
   <meta name="description" content="Turn raw phone vocals into studio live sessions. Free clean WAV with zero watermark, or $1.99 Lifetime Studio VIP 24-bit mastering." />
   <link rel="manifest" href="../manifest.webmanifest" />
   <link rel="icon" type="image/png" href="../icons/favicon.png" />
-  <link rel="stylesheet" href="./css/variables.css" />
-  <link rel="stylesheet" href="./css/studio.css" />
+  <link rel="stylesheet" href="./css/variables.css?v=6" />
+  <link rel="stylesheet" href="./css/studio.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -43,6 +43,7 @@
           <a href="../video/" class="suite-link">Video</a>
         </nav>
       <div class="header-actions">
+        <select id="lang-select" class="lang-select" aria-label="Language"></select>
         <button id="vipStatusBadge" type="button" class="vip-status-badge" title="View or unlock Lifetime VIP Studio Pass">
           <span class="led led--amber" id="vipBadgeLed"></span>
           <span id="vipBadgeLabel">VIP Locked</span>
@@ -515,6 +516,6 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

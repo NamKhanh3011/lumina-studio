@@ -16,6 +16,7 @@ import {
   computeExactDimensions,
   scanCanvasOcrZones,
 } from '../../shared/presets.js?v=1';
+import { initI18n } from '../../shared/i18n.js?v=1';
 
 const DEFAULT_STATE = {
   shadowLift: 0.55,
@@ -854,6 +855,7 @@ initPresetAndSocialUI();
 syncAspectChips();
 updateSplitAndOrbUI();
 updateMpReadout();
+initI18n();
 checkout.verifyStoredPass();
 initSamples();
 requestAnimationFrame(tick);

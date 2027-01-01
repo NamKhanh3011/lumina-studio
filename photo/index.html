@@ -12,8 +12,8 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=6">
-  <link rel="stylesheet" href="./css/darkroom.css?v=6">
+  <link rel="stylesheet" href="./css/variables.css?v=7">
+  <link rel="stylesheet" href="./css/darkroom.css?v=7">
 </head>
 <body>
   <div class="app-shell">
@@ -46,6 +46,7 @@
       </div>
 
       <div class="header-right">
+        <select id="lang-select" class="lang-select" aria-label="Language"></select>
         <button id="btn-share-compare" class="btn-ghost-sm" type="button" title="Share or download Before/After comparison card">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="18" cy="5" r="3"></circle>
@@ -270,12 +271,12 @@
               <button id="btn-undo-face-fix" class="btn-reset hidden" type="button">Undo Fix</button>
             </div>
             <div class="face-fix-card">
-              <p class="face-fix-desc">Giữ chuẩn 100% nét mặt gốc khi ảnh AI (Gemini/Midjourney) đổi đồ hoặc xóa nền bị lệch mặt khi zoom lớn.</p>
+              <p class="face-fix-desc">Keep 100% original facial identity when AI-edited photos (Gemini/Midjourney) drift faces on zoom.</p>
               <button id="btn-upload-face-ref" class="btn-ghost-sm full-btn" type="button">
-                <span>+ Tải ảnh gốc (Ref Face)</span>
+                <span>+ Upload Original Face (Ref)</span>
               </button>
               <input id="face-ref-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
-              <div id="face-ref-status" class="ocr-metrics-bar">Chưa chọn ảnh mặt gốc</div>
+              <div id="face-ref-status" class="ocr-metrics-bar">No reference face selected yet</div>
 
               <div class="slider-row">
                 <div class="slider-meta"><label class="slider-label" for="slider-face-blend">Face Lock Strength</label><span id="val-face-blend" class="slider-val">0.92</span></div>
@@ -294,7 +295,7 @@
                 <input id="slider-face-scale" class="optical-slider" type="range" min="0.75" max="1.35" step="0.01" value="1.00">
               </div>
               <button id="btn-apply-face-fix" class="btn-export btn-export-free" type="button" disabled>
-                <span>Khôi phục nét mặt gốc (Anti-Drift)</span>
+                <span>Restore Original Face (Anti-Drift)</span>
               </button>
             </div>
 
@@ -302,7 +303,7 @@
               <span>OCR / Megapixel Precision</span>
               <span id="mp-live-readout" class="mono accent-text">&mdash;</span>
             </div>
-            <div id="ocr-metrics-bar" class="ocr-metrics-bar">Nhấn <strong>OCR Scan</strong> để đo độ nét &amp; vùng chi tiết.</div>
+            <div id="ocr-metrics-bar" class="ocr-metrics-bar">Click OCR Scan to measure sharpness &amp; detail zones.</div>
 
             <div class="sub-label" style="margin-top:10px;">
               <span>IG / FB / TikTok Templates</span>
@@ -605,6 +606,6 @@
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./js/app.js?v=6"></script>
+  <script type="module" src="./js/app.js?v=7"></script>
 </body>
 </html>

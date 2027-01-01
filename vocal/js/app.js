@@ -7,8 +7,10 @@
 import { VocalAudioEngine, DEFAULT_PARAMS, STUDIO_PRESETS } from './audio-engine.js?v=5';
 import { StudioVisualizer } from './visualizer.js?v=5';
 import { CheckoutManager } from './checkout.js?v=5';
+import { initI18n } from '../../shared/i18n.js?v=1';
 
 const VIDEO_EXT_RE = /\.(mp4|webm)$/i;
+window.addEventListener('DOMContentLoaded', () => initI18n());
 
 function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '00:00';
