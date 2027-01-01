@@ -7,7 +7,7 @@ import os
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from backend import billing_db, photo_samples, vocal_samples
+from backend import billing_db, photo_samples, video_samples, vocal_samples
 from backend.api_handler import ApiHandler
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ def _load_dotenv(env_path: Path) -> None:
 
 def main() -> None:
     _load_dotenv(PROJECT_ROOT / ".env")
-    parser = argparse.ArgumentParser(description="Lumina Studio — Merged 3D Photo & Vocal AI SaaS")
+    parser = argparse.ArgumentParser(description="Lumina Studio — Merged 3D Photo, Vocal AI & Video Cinema SaaS")
     parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"), help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")), help="Bind port (default: 8080)")
     args = parser.parse_args()
@@ -36,17 +36,19 @@ def main() -> None:
     billing_db.init_db()
     p_samples = photo_samples.generate_samples(force=False)
     v_samples = vocal_samples.ensure_samples(force=False)
+    vid_samples = video_samples.ensure_samples(force=False)
     ApiHandler.server_port = args.port
 
     server = ThreadingHTTPServer((args.host, args.port), ApiHandler)
     display_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
     url = f"http://{display_host}:{args.port}"
     print("=" * 66)
-    print("  Lumina Studio — Unified 3D Photo & Vocal AI Suite")
+    print("  Lumina Studio — Unified 3-in-1 Photo, Vocal & Video AI Suite")
     print(f"  Hub UI       : {url}/")
     print(f"  Photo 3D     : {url}/photo/  ({len(p_samples)} samples)")
     print(f"  Vocal Studio : {url}/vocal/  ({len(v_samples)} samples)")
-    print("  VIP Plan     : $1.99 Lifetime All-Access (Photo 4K + Vocal 24-Bit)")
+    print(f"  Video Cinema : {url}/video/  ({len(vid_samples)} samples)")
+    print("  VIP Plan     : $1.99 Lifetime All-Access (Photo 4K + Vocal 24-Bit + Video 4K)")
     print("=" * 66, flush=True)
 
     try:

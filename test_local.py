@@ -26,10 +26,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def http_get(path: str, follow_redirects: bool = True) -> tuple[int, dict[str, str], bytes]:
+def http_get(path: str, follow_redirects: bool = True, headers: dict[str, str] | None = None) -> tuple[int, dict[str, str], bytes]:
     opener = urllib.request.build_opener() if follow_redirects else urllib.request.build_opener(NoRedirect)
+    req = urllib.request.Request(BASE_URL + path, headers=headers or {})
     try:
-        with opener.open(BASE_URL + path, timeout=15) as r:
+        with opener.open(req, timeout=15) as r:
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
     except urllib.error.HTTPError as e:
         return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read()
@@ -45,12 +46,12 @@ def http_post(path: str, data: bytes, headers: dict[str, str] | None = None) -> 
 
 
 def check_ui_and_routing() -> None:
-    print("[1/4] Checking Hub, /photo/, /vocal/, redirects, PWA & ES6/DOM integrity...")
-    for path, expected_loc in [("/photo", "/photo/"), ("/vocal", "/vocal/")]:
+    print("[1/4] Checking Hub, /photo/, /vocal/, /video/, redirects, PWA & ES6/DOM integrity...")
+    for path, expected_loc in [("/photo", "/photo/"), ("/vocal", "/vocal/"), ("/video", "/video/")]:
         st, hdr, _ = http_get(path, follow_redirects=False)
         assert st == 301 and hdr.get("location") == expected_loc, f"{path} -> {st} {hdr}"
 
-    for p, needle in [("/", b"Lumina"), ("/photo/", b"Lumina3D"), ("/vocal/", b"VelvetMic")]:
+    for p, needle in [("/", b"Lumina"), ("/photo/", b"Lumina3D"), ("/vocal/", b"VelvetMic"), ("/video/", b"CineGrade")]:
         st, hdr, body = http_get(p)
         assert st == 200 and needle in body, f"{p} failed ({st})"
 
@@ -58,8 +59,8 @@ def check_ui_and_routing() -> None:
         st, hdr, data = http_get(p)
         assert st == 200 and ct in hdr.get("content-type", "") and len(data) > 200
 
-    # Validate DOM IDs & ES6 imports across all 3 UIs
-    for label, sub in [("Hub", FRONTEND), ("Photo", FRONTEND / "photo"), ("Vocal", FRONTEND / "vocal")]:
+    # Validate DOM IDs & ES6 imports across all 4 UIs
+    for label, sub in [("Hub", FRONTEND), ("Photo", FRONTEND / "photo"), ("Vocal", FRONTEND / "vocal"), ("Video", FRONTEND / "video")]:
         html = (sub / "index.html").read_text(encoding="utf-8")
         html_ids = set(re.findall(r'\bid=["\']([^"\']+)["\']', html))
         js_dir = sub / "js" if (sub / "js").is_dir() else sub
@@ -81,7 +82,7 @@ def check_ui_and_routing() -> None:
                     name = item.strip().split(" as ")[0].strip()
                     if name:
                         assert name in exports_map[target], f"[{label}] {jf.name} missing export '{name}' in {target}"
-    print("      OK — Hub, Photo, Vocal, redirects, PWA, DOM IDs & ES6 imports all valid.")
+    print("      OK — Hub, Photo, Vocal, Video, redirects, PWA, DOM IDs & ES6 imports all valid.")
 
 
 def check_free_tiers() -> tuple[bytes, bytes]:
@@ -115,18 +116,28 @@ def check_free_tiers() -> tuple[bytes, bytes]:
     with wave.open(io.BytesIO(free_wav), "rb") as wf:
         assert wf.getnchannels() == 1 and wf.getsampwidth() == 2
 
-    print(f"      OK — Free photo shadow {in_l[mask].mean():.1f}->{out_l[mask].mean():.1f}; Free vocal 16-bit mono OK.")
+    # Video Cinema samples & Range streaming
+    st, _, vb = http_get("/api/video/samples")
+    vid_samples = json.loads(vb)["samples"]
+    assert len(vid_samples) == 3, f"Expected 3 video samples, got {len(vid_samples)}"
+    st_v, hdr_v, webm_full = http_get("/video/samples/night_neon_vlog.webm")
+    assert st_v == 200 and "video/webm" in hdr_v.get("content-type", "") and len(webm_full) > 20_000
+    st_r, hdr_r, webm_chunk = http_get("/video/samples/night_neon_vlog.webm", headers={"Range": "bytes=0-4095"})
+    assert st_r == 206 and len(webm_chunk) == 4096 and hdr_r.get("content-range", "").startswith("bytes 0-4095/")
+
+    print(f"      OK — Free photo shadow {in_l[mask].mean():.1f}->{out_l[mask].mean():.1f}; Free vocal 16-bit mono; 3 WebM clips + Range 206 OK.")
     return jpg, wav
 
 
 def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
-    print("[3/4] Checking 402 paywall on BOTH tools & single shared $1.99 Lifetime VIP unlock...")
+    print("[3/4] Checking 402 paywall on ALL 3 tools & single shared $1.99 Lifetime VIP unlock...")
     st_b, _, sb_raw = http_get("/api/stats")
     sb = json.loads(sb_raw)
 
-    st1, _, b1 = http_post("/api/vip-render-4k?light_color=golden_hour", jpg, {"Content-Type": "image/jpeg"})
-    st2, _, b2 = http_post("/api/vip-master?preset=studio_u87", wav, {"Content-Type": "audio/wav"})
-    assert st1 == 402 and st2 == 402, f"Expected 402/402, got {st1}/{st2}"
+    st1, _, _ = http_post("/api/vip-render-4k?light_color=golden_hour", jpg, {"Content-Type": "image/jpeg"})
+    st2, _, _ = http_post("/api/vip-master?preset=studio_u87", wav, {"Content-Type": "audio/wav"})
+    st3, _, _ = http_post("/api/video/authorize-export", b'{"module":"video"}', {"Content-Type": "application/json"})
+    assert st1 == 402 and st2 == 402 and st3 == 402, f"Expected 402/402/402, got {st1}/{st2}/{st3}"
 
     st, _, co = http_post(
         "/api/checkout",
@@ -141,9 +152,9 @@ def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
     st, _, vp = http_get(f"/api/verify-pass?token={tok}")
     assert st == 200 and json.loads(vp)["valid"] is True
 
-    # SAME SINGLE TOKEN unlocks BOTH Photo 4K AND Vocal 24-bit Stereo!
+    # SAME SINGLE TOKEN unlocks Photo 4K + Vocal 24-bit Stereo + Video Cinema 4K!
     t0 = time.perf_counter()
-    st_p, hdr_p, vip_jpg = http_post(
+    st_p, _, vip_jpg = http_post(
         "/api/vip-render-4k?light_color=golden_hour&bokeh_blur=0.75&film_lut=portra_400",
         jpg,
         {"Content-Type": "image/jpeg", "X-VIP-Token": tok},
@@ -154,7 +165,7 @@ def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
     dt_p = time.perf_counter() - t0
 
     t0 = time.perf_counter()
-    st_v, hdr_v, vip_wav = http_post(
+    st_v, _, vip_wav = http_post(
         "/api/vip-master?preset=studio_u87&pitch_polish=0.8",
         wav,
         {"Content-Type": "audio/wav", "X-VIP-Token": tok},
@@ -164,12 +175,19 @@ def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
         assert wf.getnchannels() == 2 and wf.getsampwidth() == 3
     dt_v = time.perf_counter() - t0
 
+    st_vid, _, vid_auth = http_post(
+        "/api/video/authorize-export",
+        b'{"module":"video"}',
+        {"Content-Type": "application/json", "X-VIP-Token": tok},
+    )
+    assert st_vid == 200 and json.loads(vid_auth).get("authorized") is True
+
     st_a, _, sa_raw = http_get("/api/stats")
     sa = json.loads(sa_raw)
     assert sa["total_passes"] == sb["total_passes"] + 1
     assert sa["revenue_usd"] >= sb["revenue_usd"] + 1.99
-    assert sa["total_vip_exports"] == sb["total_vip_exports"] + 2
-    print(f"      OK — 1 Lifetime token unlocked BOTH 4K ({im.size[0]}x{im.size[1]}, {dt_p:.2f}s) AND 24-bit Stereo WAV ({dt_v:.2f}s)!")
+    assert sa["total_vip_exports"] == sb["total_vip_exports"] + 3
+    print(f"      OK — 1 Lifetime token unlocked Photo 4K ({im.size[0]}x{im.size[1]}, {dt_p:.2f}s), Vocal 24-bit ({dt_v:.2f}s) & Video 4K!")
     print(f"[4/4] Stats OK: passes={sa['total_passes']}, revenue=${sa['revenue_usd']:.2f}, vip_exports={sa['total_vip_exports']}")
 
 

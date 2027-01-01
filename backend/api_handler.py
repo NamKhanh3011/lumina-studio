@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import billing_db, dsp_engine, photo_samples, vision_engine, vocal_samples
+from . import billing_db, dsp_engine, photo_samples, video_samples, vision_engine, vocal_samples
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = (PROJECT_ROOT / "frontend").resolve()
@@ -35,6 +35,9 @@ MIME_TYPES = {
     ".wav": "audio/wav",
     ".mp3": "audio/mpeg",
     ".ogg": "audio/ogg",
+    ".webm": "video/webm",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
 }
 
 
@@ -136,7 +139,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         # Clean trailing-slash redirects so relative ./ assets resolve cleanly
-        if route in ("/photo", "/vocal"):
+        if route in ("/photo", "/vocal", "/video"):
             target = route + "/" + (f"?{parsed.query}" if parsed.query else "")
             self.send_response(301)
             self._set_cors()
@@ -151,7 +154,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "app": "Lumina Studio",
-                    "modules": ["photo", "vocal"],
+                    "modules": ["photo", "vocal", "video"],
                     "port": self.server_port,
                     "vip_plan": "lifetime",
                     "vip_price_usd": 1.99,
@@ -167,6 +170,11 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if route == "/api/vocal/samples":
             samples = vocal_samples.ensure_samples(force=False)
+            self._send_json(200, {"samples": samples})
+            return
+
+        if route == "/api/video/samples":
+            samples = video_samples.ensure_samples(force=False)
             self._send_json(200, {"samples": samples})
             return
 
@@ -247,7 +255,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         402,
                         {
                             "error": "vip_required",
-                            "message": "Unlock Lumina Studio Lifetime VIP ($1.99) for 4K Photos + 24-Bit Vocals",
+                            "message": "Unlock Lumina Studio Lifetime VIP ($1.99) for 4K Photos + 24-Bit Vocals + 4K Cinema Video",
                         },
                     )
                     return
@@ -316,7 +324,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         402,
                         {
                             "error": "vip_required",
-                            "message": "Unlock Lumina Studio Lifetime VIP ($1.99) for 4K Photos + 24-Bit Vocals",
+                            "message": "Unlock Lumina Studio Lifetime VIP ($1.99) for 4K Photos + 24-Bit Vocals + 4K Cinema Video",
                         },
                     )
                     return
@@ -344,6 +352,34 @@ class ApiHandler(BaseHTTPRequestHandler):
                     {
                         "X-Audio-Format": "24bit-stereo",
                         "Content-Disposition": 'attachment; filename="lumina-studio-vip-24bit.wav"',
+                    },
+                )
+                return
+
+            # --- Video Cinema Studio (Client WebGL2/MediaRecorder, server VIP-gated) ---
+            if route == "/api/video/authorize-export":
+                authorized, edge_trusted, token = self._authorize_vip(qs)
+                try:
+                    self._read_body(max_bytes=64 * 1024)
+                except Exception:
+                    pass
+                if not authorized:
+                    self._send_json(
+                        402,
+                        {
+                            "error": "vip_required",
+                            "message": "Unlock Lumina Studio Lifetime VIP ($1.99) for 4K Photos + 24-Bit Vocals + 4K Cinema Video",
+                        },
+                    )
+                    return
+                if not edge_trusted:
+                    billing_db.increment_export(token)
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "authorized": True,
+                        "max_resolution": "4K-60fps",
                     },
                 )
                 return
@@ -438,9 +474,9 @@ class ApiHandler(BaseHTTPRequestHandler):
         data = target.read_bytes()
         cache_ctrl = "no-cache" if ext in {".html", ".js", ".css", ".webmanifest"} else "public, max-age=3600"
 
-        # Support Range requests for smooth WAV audio scrubbing
+        # Support Range requests for smooth WAV audio & WebM/MP4 video scrubbing
         range_hdr = self.headers.get("Range")
-        if range_hdr and ext in {".wav", ".mp3", ".ogg"}:
+        if range_hdr and ext in {".wav", ".mp3", ".ogg", ".webm", ".mp4"}:
             m = re.match(r"bytes=(\d*)-(\d*)", range_hdr.strip())
             if m:
                 total = len(data)
@@ -462,6 +498,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
 
         headers = {"Cache-Control": cache_ctrl}
-        if ext in {".wav", ".mp3", ".ogg"}:
+        if ext in {".wav", ".mp3", ".ogg", ".webm", ".mp4"}:
             headers["Accept-Ranges"] = "bytes"
         self._send_bytes(200, data, ct, headers)
