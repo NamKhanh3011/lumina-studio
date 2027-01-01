@@ -82,7 +82,19 @@ def check_ui_and_routing() -> None:
                     name = item.strip().split(" as ")[0].strip()
                     if name:
                         assert name in exports_map[target], f"[{label}] {jf.name} missing export '{name}' in {target}"
-    print("      OK — Hub, Photo, Vocal, Video, redirects, PWA, DOM IDs & ES6 imports all valid.")
+            for spec, rel_path in re.findall(r"import\s*\{([^}]+)\}\s*from\s*['\"](\.\./\.\./[^'\"?]+)(?:\?[^'\"]*)?['\"]", src):
+                resolved = (jf.parent / rel_path).resolve()
+                assert resolved.is_file(), f"[{label}] {jf.name} missing shared import {rel_path}"
+                shared_src = resolved.read_text(encoding="utf-8")
+                shared_exp = set(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)", shared_src))
+                shared_exp.update(re.findall(r"\bexport\s+(?:const|let|var|class)\s+([A-Za-z0-9_]+)", shared_src))
+                for item in spec.split(","):
+                    name = item.strip().split(" as ")[0].strip()
+                    if name:
+                        assert name in shared_exp, f"[{label}] {jf.name} missing shared export '{name}' in {rel_path}"
+    st_sp, _, sp_b = http_get("/shared/presets.js")
+    assert st_sp == 200 and b"VIRAL_PRESETS" in sp_b and b"SOCIAL_TEMPLATES" in sp_b
+    print("      OK — Hub, Photo, Vocal, Video, shared presets, redirects, PWA, DOM IDs & ES6 imports all valid.")
 
 
 def check_free_tiers() -> tuple[bytes, bytes]:
@@ -125,7 +137,39 @@ def check_free_tiers() -> tuple[bytes, bytes]:
     st_r, hdr_r, webm_chunk = http_get("/video/samples/night_neon_vlog.webm", headers={"Range": "bytes=0-4095"})
     assert st_r == 206 and len(webm_chunk) == 4096 and hdr_r.get("content-range", "").startswith("bytes 0-4095/")
 
-    print(f"      OK — Free photo shadow {in_l[mask].mean():.1f}->{out_l[mask].mean():.1f}; Free vocal 16-bit mono; 3 WebM clips + Range 206 OK.")
+    # OCR scan, AI Face Restore, social aspect crop, MP targeting & PNG/WebP format exports
+    st_ocr, _, ocr_b = http_post("/api/ocr-scan", jpg, {"Content-Type": "image/jpeg"})
+    assert st_ocr == 200
+    ocr_d = json.loads(ocr_b)
+    assert ocr_d["ok"] is True and ocr_d["megapixels"] > 0 and "sharpness_score" in ocr_d and isinstance(ocr_d["zones"], list)
+
+    b64_jpg = base64.b64encode(jpg).decode("ascii")
+    st_fr, _, fr_b = http_post(
+        "/api/face-restore",
+        json.dumps({"ai_image": b64_jpg, "ref_face_image": b64_jpg, "blend_strength": 0.9, "color_match": 0.8}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_fr == 200
+    fr_d = json.loads(fr_b)
+    assert fr_d["ok"] is True and fr_d["restored_image"].startswith("data:image/jpeg;base64,")
+
+    st_png, hdr_png, png_b = http_post(
+        "/api/free-enhance?format=png&aspect=ig_post_4x5&target_mp=1.5&ocr_crisp=0.7&frame_style=ig_minimal",
+        jpg,
+        {"Content-Type": "image/jpeg"},
+    )
+    assert st_png == 200 and "image/png" in hdr_png.get("content-type", "") and png_b[:8] == b"\x89PNG\r\n\x1a\n"
+
+    st_wp, hdr_wp, wp_b = http_post(
+        "/api/free-enhance?format=webp&aspect=ig_square_1x1&custom_w=1080&custom_h=1080",
+        jpg,
+        {"Content-Type": "image/jpeg"},
+    )
+    assert st_wp == 200 and "image/webp" in hdr_wp.get("content-type", "")
+    im_wp = Image.open(io.BytesIO(wp_b))
+    assert im_wp.size == (1080, 1080), f"Expected 1080x1080 WebP, got {im_wp.size}"
+
+    print(f"      OK — Free photo shadow {in_l[mask].mean():.1f}->{out_l[mask].mean():.1f}; OCR ({ocr_d['sharpness_score']}/100); Face Restore; IG PNG+WebP 1080x1080; Free vocal; 3 WebM + Range 206 OK.")
     return jpg, wav
 
 
@@ -182,12 +226,22 @@ def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
     )
     assert st_vid == 200 and json.loads(vid_auth).get("authorized") is True
 
+    # Verify VIP custom 12 MP PNG YouTube export
+    st_12, hdr_12, png12 = http_post(
+        "/api/vip-render-4k?format=png&target_mp=12&aspect=yt_16x9",
+        jpg,
+        {"Content-Type": "image/jpeg", "X-VIP-Token": tok},
+    )
+    assert st_12 == 200 and "image/png" in hdr_12.get("content-type", "")
+    mp12 = float(hdr_12.get("x-output-megapixels", "0"))
+    assert mp12 >= 11.5, f"Expected ~12 MP export, got {mp12} MP"
+
     st_a, _, sa_raw = http_get("/api/stats")
     sa = json.loads(sa_raw)
     assert sa["total_passes"] == sb["total_passes"] + 1
     assert sa["revenue_usd"] >= sb["revenue_usd"] + 1.99
-    assert sa["total_vip_exports"] == sb["total_vip_exports"] + 3
-    print(f"      OK — 1 Lifetime token unlocked Photo 4K ({im.size[0]}x{im.size[1]}, {dt_p:.2f}s), Vocal 24-bit ({dt_v:.2f}s) & Video 4K!")
+    assert sa["total_vip_exports"] == sb["total_vip_exports"] + 4
+    print(f"      OK — 1 Lifetime token unlocked Photo 4K ({im.size[0]}x{im.size[1]}, {dt_p:.2f}s), 12MP PNG ({mp12} MP), Vocal 24-bit ({dt_v:.2f}s) & Video 4K!")
     print(f"[4/4] Stats OK: passes={sa['total_passes']}, revenue=${sa['revenue_usd']:.2f}, vip_exports={sa['total_vip_exports']}")
 
 

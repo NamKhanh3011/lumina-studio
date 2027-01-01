@@ -7,6 +7,16 @@
 import { WebGLRelightEngine } from './webgl-relight.js?v=5';
 import { StageOverlayController } from './split-view.js?v=5';
 import { CheckoutManager } from './checkout.js?v=5';
+import {
+  VIRAL_PRESETS,
+  SOCIAL_TEMPLATES,
+  SOCIAL_FRAMES,
+  PHOTO_MP_PRESETS,
+  getTemplateById,
+  computeExactDimensions,
+  drawSocialFrameOnCanvas,
+  scanCanvasOcrZones,
+} from '../../shared/presets.js?v=1';
 
 const LIGHTING_RIGS = {
   golden_hour: {
@@ -62,6 +72,7 @@ const FREE_DEFAULTS = {
   clarity: 0.25,
   warmth: 0.0,
   contrast: 0.15,
+  ocr_crisp: 0.0,
 };
 
 const VIP_DEFAULTS = {
@@ -174,6 +185,20 @@ class LuminaApp {
     this.currentViewMode = 'split';
     this.analyzeSeq = 0;
 
+    // OCR / Loupe / Social / MP / Format / AI Face Fix state
+    this.socialTemplate = 'original';
+    this.frameStyle = 'none';
+    this.mpPreset = 'auto';
+    this.customW = 1080;
+    this.customH = 1350;
+    this.exportFormat = 'jpg';
+    this.exportQuality = 95;
+    this.loupeEnabled = false;
+    this.safeGridEnabled = false;
+    this.faceRefBlob = null;
+    this.preFaceFixBlob = null;
+    this.faceState = { blend: 0.92, color: 0.85, feather: 0.35, scale: 1.0 };
+
     this.state = {
       ...FREE_DEFAULTS,
       ...VIP_DEFAULTS,
@@ -181,7 +206,7 @@ class LuminaApp {
       view_mode: 0,
     };
 
-    this.engine = new WebGLRelightEngine(this.canvas);
+    this.engine = new WebGLRelightEngine(this.canvas, { preserveDrawingBuffer: true });
     document.getElementById('engine-badge').textContent = this.engine.getEngineLabel();
 
     this.overlay = new StageOverlayController({
@@ -224,6 +249,7 @@ class LuminaApp {
     });
 
     this._bindControls();
+    this._bindOcrSocialAndFaceTools();
     this._bindUploadAndDragDrop();
     this._bindMobileAndPwa();
     this._bindResize();
@@ -288,6 +314,7 @@ class LuminaApp {
       { id: 'slider-clarity', key: 'clarity', valId: 'val-clarity', fmt: formatSigned },
       { id: 'slider-warmth', key: 'warmth', valId: 'val-warmth', fmt: formatSigned },
       { id: 'slider-contrast', key: 'contrast', valId: 'val-contrast', fmt: formatSigned },
+      { id: 'slider-ocr-crisp', key: 'ocr_crisp', valId: 'val-ocr-crisp', fmt: (v) => Number(v).toFixed(2) },
       { id: 'slider-light-intensity', key: 'light_intensity', valId: 'val-light-intensity', fmt: (v) => Number(v).toFixed(2) },
       { id: 'slider-light-z', key: 'light_z', valId: 'val-light-z', fmt: (v) => Number(v).toFixed(2) },
       { id: 'slider-ambient-dim', key: 'ambient_dim', valId: 'val-ambient-dim', fmt: (v) => Number(v).toFixed(2) },
@@ -306,7 +333,11 @@ class LuminaApp {
         this.state[cfg.key] = num;
         if (valEl) valEl.textContent = cfg.fmt(num);
         updateSliderFill(input);
-        this.engine.updateParams({ [cfg.key]: num });
+        if (cfg.key === 'ocr_crisp' || cfg.key === 'clarity') {
+          this.engine.updateParams({ clarity: Math.min(2.0, this.state.clarity + this.state.ocr_crisp * 1.15) });
+        } else {
+          this.engine.updateParams({ [cfg.key]: num });
+        }
       });
     }
 
@@ -348,6 +379,420 @@ class LuminaApp {
     document.getElementById('btn-export-free').addEventListener('click', () => this._exportFree());
     document.getElementById('btn-export-vip').addEventListener('click', () => this._exportVip4K());
     document.getElementById('btn-share-compare').addEventListener('click', () => this._shareBeforeAfter());
+  }
+
+  _bindOcrSocialAndFaceTools() {
+    // 12 Viral Internet Presets
+    const presetGrid = document.getElementById('viral-preset-grid');
+    if (presetGrid) {
+      presetGrid.innerHTML = '';
+      for (const preset of VIRAL_PRESETS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'viral-chip';
+        btn.dataset.presetId = preset.id;
+        btn.innerHTML = `<span class="viral-swatch" style="background:${preset.swatch}"></span><span class="viral-chip-meta"><strong>${preset.name}</strong><span>${preset.tag}</span></span>`;
+        btn.addEventListener('click', () => {
+          presetGrid.querySelectorAll('.viral-chip').forEach((c) => c.classList.toggle('active', c === btn));
+          Object.assign(this.state, preset.photo);
+          const rig = LIGHTING_RIGS[this.state.rig_id];
+          if (rig) {
+            this.state.light_color = rig.color;
+            this.state.light_x = rig.x;
+            this.state.light_y = rig.y;
+            this.state.light_z = rig.z;
+          }
+          this._syncAllControlsToState();
+          this.overlay.setOrbAppearance(this.state.light_color, this.state.rig_id === 'neon_cyber');
+          this.overlay.setOrbPos(this.state.light_x, this.state.light_y, false);
+          this.engine.updateParams({
+            ...this.state,
+            clarity: Math.min(2.0, this.state.clarity + this.state.ocr_crisp * 1.15),
+          });
+          showToast(`Applied "${preset.name}" preset!`, 'vip');
+        });
+        presetGrid.appendChild(btn);
+      }
+    }
+
+    // 8 Social Templates
+    const socialGrid = document.getElementById('social-template-grid');
+    if (socialGrid) {
+      socialGrid.innerHTML = '';
+      for (const tpl of SOCIAL_TEMPLATES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `social-chip ${tpl.id === this.socialTemplate ? 'active' : ''}`;
+        btn.dataset.tplId = tpl.id;
+        btn.innerHTML = `<span class="viral-chip-meta"><strong>${tpl.short}</strong><span>${tpl.platform}</span></span>`;
+        btn.addEventListener('click', () => {
+          this.socialTemplate = tpl.id;
+          socialGrid.querySelectorAll('.social-chip').forEach((c) => c.classList.toggle('active', c === btn));
+          if (tpl.defaultW > 0 && tpl.defaultH > 0) {
+            this.customW = tpl.defaultW;
+            this.customH = tpl.defaultH;
+            document.getElementById('input-custom-w').value = String(tpl.defaultW);
+            document.getElementById('input-custom-h').value = String(tpl.defaultH);
+          }
+          this._updateSafeZoneOverlay();
+          this._updateMpReadout();
+        });
+        socialGrid.appendChild(btn);
+      }
+    }
+
+    // Social border frame selector
+    const frameSel = document.getElementById('select-frame-style');
+    if (frameSel) {
+      frameSel.innerHTML = SOCIAL_FRAMES.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
+      frameSel.addEventListener('change', () => {
+        this.frameStyle = frameSel.value;
+      });
+    }
+
+    // Megapixel selector + custom W x H
+    const mpSel = document.getElementById('select-mp-preset');
+    const customRow = document.getElementById('custom-dim-row');
+    if (mpSel) {
+      mpSel.innerHTML = PHOTO_MP_PRESETS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+      mpSel.addEventListener('change', () => {
+        this.mpPreset = mpSel.value;
+        customRow.classList.toggle('hidden', this.mpPreset !== 'custom');
+        this._updateMpReadout();
+      });
+    }
+    const cwEl = document.getElementById('input-custom-w');
+    const chEl = document.getElementById('input-custom-h');
+    if (cwEl && chEl) {
+      const onDim = () => {
+        this.customW = Math.max(64, Math.min(6400, Number(cwEl.value) || 1080));
+        this.customH = Math.max(64, Math.min(6400, Number(chEl.value) || 1350));
+        this._updateMpReadout();
+      };
+      cwEl.addEventListener('input', onDim);
+      chEl.addEventListener('input', onDim);
+    }
+
+    // Export Format & Quality
+    const fmtSel = document.getElementById('select-export-format');
+    const qSlider = document.getElementById('slider-export-quality');
+    const qVal = document.getElementById('val-export-quality');
+    if (fmtSel) {
+      fmtSel.addEventListener('change', () => {
+        this.exportFormat = fmtSel.value;
+      });
+    }
+    if (qSlider && qVal) {
+      qSlider.addEventListener('input', () => {
+        this.exportQuality = Number(qSlider.value);
+        qVal.textContent = `${this.exportQuality}%`;
+        updateSliderFill(qSlider);
+      });
+      updateSliderFill(qSlider);
+    }
+
+    // OCR Scan Button
+    const ocrBtn = document.getElementById('btn-ocr-scan');
+    const ocrOverlay = document.getElementById('ocr-overlay');
+    const ocrMetrics = document.getElementById('ocr-metrics-bar');
+    if (ocrBtn && ocrOverlay) {
+      ocrBtn.addEventListener('click', async () => {
+        if (!this.currentImageBlob) {
+          showToast('Load a photo first before scanning.', 'error');
+          return;
+        }
+        const already = !ocrOverlay.classList.contains('hidden') && ocrBtn.classList.contains('active');
+        if (already) {
+          ocrOverlay.classList.add('hidden');
+          ocrBtn.classList.remove('active');
+          return;
+        }
+        ocrBtn.disabled = true;
+        ocrMetrics.textContent = 'Scanning sharpness & OCR zones…';
+        try {
+          let data = null;
+          try {
+            const res = await fetch('../api/ocr-scan', {
+              method: 'POST',
+              headers: { 'Content-Type': this.currentContentType },
+              body: this.currentImageBlob,
+            });
+            if (res.ok) data = await res.json();
+          } catch {
+            data = null;
+          }
+          if (!data) data = scanCanvasOcrZones(this.canvas);
+          ocrOverlay.innerHTML = '';
+          for (const z of (data.zones || [])) {
+            const box = document.createElement('div');
+            box.className = 'ocr-box';
+            box.style.left = `${(z.x * 100).toFixed(2)}%`;
+            box.style.top = `${(z.y * 100).toFixed(2)}%`;
+            box.style.width = `${(z.w * 100).toFixed(2)}%`;
+            box.style.height = `${(z.h * 100).toFixed(2)}%`;
+            box.innerHTML = `<span class="ocr-box-tag">${z.label} ${z.sharpness}%</span>`;
+            ocrOverlay.appendChild(box);
+          }
+          ocrOverlay.classList.remove('hidden');
+          ocrBtn.classList.add('active');
+          ocrMetrics.innerHTML = `<strong>${data.width}×${data.height}</strong> (${data.megapixels} MP) • Sharpness <strong>${data.sharpness_score}/100</strong> • ${(data.zones || []).length} zones`;
+          showToast(`OCR Scan: ${data.megapixels} MP • Sharpness ${data.sharpness_score}/100`, 'success');
+        } catch (err) {
+          showToast(`OCR scan failed: ${err.message}`, 'error');
+        } finally {
+          ocrBtn.disabled = false;
+        }
+      });
+    }
+
+    // 400% Pixel Loupe
+    const loupeBtn = document.getElementById('btn-pixel-loupe');
+    const loupeEl = document.getElementById('pixel-loupe');
+    const loupeCanvas = document.getElementById('loupe-canvas');
+    const loupeInfo = document.getElementById('loupe-info');
+    const loupeCtx = loupeCanvas ? loupeCanvas.getContext('2d') : null;
+    if (loupeBtn && loupeEl && loupeCtx) {
+      loupeBtn.addEventListener('click', () => {
+        this.loupeEnabled = !this.loupeEnabled;
+        loupeBtn.classList.toggle('active', this.loupeEnabled);
+        loupeEl.classList.toggle('hidden', !this.loupeEnabled);
+      });
+      this.frameEl.addEventListener('pointermove', (e) => {
+        if (!this.loupeEnabled) return;
+        const rect = this.frameEl.getBoundingClientRect();
+        const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
+        const sx = Math.min(this.canvas.width - 1, Math.max(0, Math.floor(nx * this.canvas.width)));
+        const sy = Math.min(this.canvas.height - 1, Math.max(0, Math.floor(ny * this.canvas.height)));
+        const patch = 15;
+        const half = Math.floor(patch / 2);
+        loupeCtx.imageSmoothingEnabled = false;
+        loupeCtx.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
+        loupeCtx.drawImage(
+          this.canvas,
+          Math.max(0, sx - half),
+          Math.max(0, sy - half),
+          patch,
+          patch,
+          0,
+          0,
+          loupeCanvas.width,
+          loupeCanvas.height
+        );
+        // Crosshair
+        const mid = loupeCanvas.width / 2;
+        loupeCtx.strokeStyle = 'rgba(34,211,238,0.9)';
+        loupeCtx.lineWidth = 1;
+        loupeCtx.strokeRect(mid - 4, mid - 4, 8, 8);
+        try {
+          const px = loupeCtx.getImageData(mid, mid, 1, 1).data;
+          const hex = `#${[px[0], px[1], px[2]].map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+          loupeInfo.textContent = `${sx},${sy} • ${hex}`;
+        } catch {
+          loupeInfo.textContent = `${sx},${sy}`;
+        }
+      });
+    }
+
+    // Safe-Zone Grid Overlay
+    const safeBtn = document.getElementById('btn-safe-grid');
+    if (safeBtn) {
+      safeBtn.addEventListener('click', () => {
+        this.safeGridEnabled = !this.safeGridEnabled;
+        safeBtn.classList.toggle('active', this.safeGridEnabled);
+        this._updateSafeZoneOverlay();
+      });
+    }
+
+    // AI Face Identity Restore (Anti-Drift)
+    const refBtn = document.getElementById('btn-upload-face-ref');
+    const refInput = document.getElementById('face-ref-input');
+    const refStatus = document.getElementById('face-ref-status');
+    const applyBtn = document.getElementById('btn-apply-face-fix');
+    const undoBtn = document.getElementById('btn-undo-face-fix');
+
+    const bindFaceSlider = (slId, valId, key, fmt) => {
+      const s = document.getElementById(slId);
+      const v = document.getElementById(valId);
+      if (!s || !v) return;
+      s.addEventListener('input', () => {
+        this.faceState[key] = parseFloat(s.value);
+        v.textContent = fmt(this.faceState[key]);
+        updateSliderFill(s);
+      });
+      updateSliderFill(s);
+    };
+    bindFaceSlider('slider-face-blend', 'val-face-blend', 'blend', (v) => v.toFixed(2));
+    bindFaceSlider('slider-face-color', 'val-face-color', 'color', (v) => v.toFixed(2));
+    bindFaceSlider('slider-face-feather', 'val-face-feather', 'feather', (v) => v.toFixed(2));
+    bindFaceSlider('slider-face-scale', 'val-face-scale', 'scale', (v) => `${v.toFixed(2)}×`);
+
+    if (refBtn && refInput) {
+      refBtn.addEventListener('click', () => refInput.click());
+      refInput.addEventListener('change', async () => {
+        const f = refInput.files?.[0];
+        if (!f) return;
+        refInput.value = '';
+        const norm = await normalizeBlobForUpload(f);
+        this.faceRefBlob = norm.bytes;
+        refStatus.innerHTML = `Đã chọn ảnh gốc: <strong>${f.name}</strong>`;
+        applyBtn.disabled = false;
+      });
+    }
+
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => this._applyFaceRestore());
+    }
+    if (undoBtn) {
+      undoBtn.addEventListener('click', async () => {
+        if (!this.preFaceFixBlob) return;
+        const restore = this.preFaceFixBlob;
+        this.preFaceFixBlob = null;
+        undoBtn.classList.add('hidden');
+        await this._ingestImageBlob(restore);
+        showToast('Đã hoàn tác về ảnh AI trước khi ghép mặt.', 'info');
+      });
+    }
+  }
+
+  _updateSafeZoneOverlay() {
+    const el = document.getElementById('safe-zone-overlay');
+    if (!el) return;
+    if (!this.safeGridEnabled) {
+      el.classList.add('hidden');
+      return;
+    }
+    const tpl = getTemplateById(this.socialTemplate);
+    const frameW = this.frameEl.clientWidth || 1;
+    const frameH = this.frameEl.clientHeight || 1;
+    const ratio = tpl.ratio || (frameW / Math.max(1, frameH));
+    let w = frameW;
+    let h = w / ratio;
+    if (h > frameH) {
+      h = frameH;
+      w = h * ratio;
+    }
+    const left = (frameW - w) / 2;
+    const top = (frameH - h) / 2;
+    el.innerHTML = `<div class="safe-zone-frame" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;"><span class="safe-zone-label">${tpl.name}</span></div>`;
+    el.classList.remove('hidden');
+  }
+
+  _getTargetExportParams(isVip) {
+    const mpObj = PHOTO_MP_PRESETS.find((p) => p.id === this.mpPreset);
+    const targetMp = mpObj && mpObj.mp > 0 ? mpObj.mp : 0;
+    const useCustom = this.mpPreset === 'custom';
+    const maxLongEdge = isVip ? 6400 : 2560;
+    const defaultLongEdge = isVip ? 3840 : 1920;
+    const cappedMp = isVip ? targetMp : Math.min(4.0, targetMp);
+    const dims = computeExactDimensions({
+      srcW: this.engine.imageWidth || 1280,
+      srcH: this.engine.imageHeight || 960,
+      templateId: this.socialTemplate,
+      targetMp: useCustom ? 0 : cappedMp,
+      customW: useCustom ? this.customW : 0,
+      customH: useCustom ? this.customH : 0,
+      defaultLongEdge,
+      maxLongEdge,
+    });
+    return {
+      targetMp: useCustom ? 0 : cappedMp,
+      customW: useCustom ? dims.width : 0,
+      customH: useCustom ? dims.height : 0,
+      dims,
+    };
+  }
+
+  _updateMpReadout() {
+    const el = document.getElementById('mp-live-readout');
+    if (!el) return;
+    const { dims } = this._getTargetExportParams(Boolean(this.checkout?.isActive));
+    el.textContent = `${dims.width}×${dims.height} • ${dims.megapixels} MP`;
+  }
+
+  async _blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.onerror = () => reject(new Error('Failed to read image bytes'));
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  async _applyFaceRestore() {
+    if (!this.currentImageBlob || !this.faceRefBlob) {
+      showToast('Hãy tải cả ảnh AI hiện tại và ảnh mặt gốc (Ref Face).', 'error');
+      return;
+    }
+    const btn = document.getElementById('btn-apply-face-fix');
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Đang khóa nét mặt gốc…';
+    if (!this.preFaceFixBlob) this.preFaceFixBlob = this.currentImageBlob;
+
+    try {
+      const [aiUrl, refUrl] = await Promise.all([
+        this._blobToDataUrl(this.currentImageBlob),
+        this._blobToDataUrl(this.faceRefBlob),
+      ]);
+      let restoredDataUrl = null;
+      let detectNote = '';
+
+      try {
+        const res = await fetch('../api/face-restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ai_image: aiUrl,
+            ref_face_image: refUrl,
+            blend_strength: this.faceState.blend,
+            color_match: this.faceState.color,
+            feather: this.faceState.feather,
+            scale: this.faceState.scale,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          restoredDataUrl = data.restored_image;
+          detectNote = (data.ai_face_detected && data.ref_face_detected) ? 'OpenCV Auto-Face Lock' : 'Portrait Center Lock';
+        }
+      } catch {
+        restoredDataUrl = null;
+      }
+
+      if (!restoredDataUrl) {
+        // Pure-JS feathered elliptical fallback for offline/static Pages
+        const [aiImg, refImg] = await Promise.all([loadImage(aiUrl), loadImage(refUrl)]);
+        const c = document.createElement('canvas');
+        c.width = aiImg.naturalWidth || aiImg.width;
+        c.height = aiImg.naturalHeight || aiImg.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(aiImg, 0, 0, c.width, c.height);
+        const fw = Math.round(c.width * 0.36 * this.faceState.scale);
+        const fh = Math.round(c.height * 0.38 * this.faceState.scale);
+        const fx = (c.width - fw) / 2;
+        const fy = c.height * 0.14;
+        ctx.save();
+        ctx.globalAlpha = this.faceState.blend;
+        ctx.beginPath();
+        ctx.ellipse(fx + fw / 2, fy + fh / 2, fw / 2, fh / 2, 0, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(refImg, fx, fy, fw, fh);
+        ctx.restore();
+        restoredDataUrl = c.toDataURL('image/jpeg', 0.94);
+        detectNote = 'Client Blend Fallback';
+      }
+
+      const restoredBlob = await (await fetch(restoredDataUrl)).blob();
+      await this._ingestImageBlob(restoredBlob);
+      document.getElementById('btn-undo-face-fix').classList.remove('hidden');
+      showToast(`Đã khôi phục nét mặt gốc (${detectNote})! Zoom bằng Pixel Loupe để kiểm tra.`, 'vip');
+    } catch (err) {
+      showToast(`Face fix error: ${err.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
   }
 
   _bindMobileAndPwa() {
@@ -828,11 +1273,9 @@ class LuminaApp {
     if (!this.engine.sourceImg) {
       throw new Error('No image loaded.');
     }
-    const natW = this.engine.sourceImg.naturalWidth || this.engine.sourceImg.width || this.engine.imageWidth;
-    const natH = this.engine.sourceImg.naturalHeight || this.engine.sourceImg.height || this.engine.imageHeight;
-    const scale = isVip ? maxLongEdge / Math.max(natW, natH) : Math.min(1, maxLongEdge / Math.max(natW, natH));
-    const ow = Math.max(1, Math.round(natW * scale));
-    const oh = Math.max(1, Math.round(natH * scale));
+    const { dims } = this._getTargetExportParams(isVip);
+    const ow = dims.width || maxLongEdge;
+    const oh = dims.height || Math.round(maxLongEdge * 0.75);
 
     const off = document.createElement('canvas');
     off.width = ow;
@@ -844,12 +1287,12 @@ class LuminaApp {
       if (this.engine.normalImg) offEngine.setNormalMap(this.engine.normalImg);
       offEngine.updateParams({
         ...this.state,
+        clarity: Math.min(2.0, this.state.clarity + this.state.ocr_crisp * 1.15),
         ...(isVip ? {} : { light_intensity: 0, ambient_dim: 0, bokeh_blur: 0, film_lut: 'none' }),
         split_x: -1.0,
         view_mode: 0,
       });
 
-      // Cancel async rAF and restore target export dimensions before synchronous draw
       if (offEngine.rafId !== null) {
         cancelAnimationFrame(offEngine.rafId);
         offEngine.rafId = null;
@@ -860,16 +1303,21 @@ class LuminaApp {
       offEngine.render();
       if (offEngine.gl) offEngine.gl.finish();
 
-      let blob = await new Promise((resolve) => off.toBlob((b) => resolve(b), 'image/jpeg', 0.94));
+      const framed = drawSocialFrameOnCanvas(off, this.frameStyle, 'Lumina Studio');
+      const mime = this.exportFormat === 'png' ? 'image/png' : (this.exportFormat === 'webp' ? 'image/webp' : 'image/jpeg');
+      const ext = this.exportFormat === 'png' ? 'png' : (this.exportFormat === 'webp' ? 'webp' : 'jpg');
+      const q = Math.max(0.7, Math.min(1, this.exportQuality / 100));
+
+      let blob = await new Promise((resolve) => framed.toBlob((b) => resolve(b), mime, q));
       if (!blob) {
-        const dataUrl = off.toDataURL('image/jpeg', 0.94);
+        const dataUrl = framed.toDataURL(mime, q);
         const bin = atob(dataUrl.split(',')[1]);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-        blob = new Blob([bytes], { type: 'image/jpeg' });
+        blob = new Blob([bytes], { type: mime });
       }
-      if (!blob || blob.size === 0) throw new Error('Could not encode JPEG output.');
-      return { blob, resolution: `${ow}x${oh}` };
+      if (!blob || blob.size === 0) throw new Error('Could not encode image output.');
+      return { blob, resolution: `${framed.width}x${framed.height}`, ext };
     } finally {
       offEngine.dispose();
     }
@@ -888,6 +1336,8 @@ class LuminaApp {
       if (seq !== this.analyzeSeq) return;
       this.engine.setSourceImage(loadedImg);
       this._fitFrameToViewport();
+      this._updateMpReadout();
+      this._updateSafeZoneOverlay();
     } finally {
       URL.revokeObjectURL(objUrl);
     }
@@ -967,12 +1417,21 @@ class LuminaApp {
     btn.textContent = 'Rendering Clean HD Master…';
 
     try {
+      const exp = this._getTargetExportParams(false);
       const qs = new URLSearchParams({
         shadow_lift: this.state.shadow_lift.toFixed(2),
         denoise: this.state.denoise.toFixed(2),
         warmth: this.state.warmth.toFixed(2),
         contrast: this.state.contrast.toFixed(2),
         clarity: this.state.clarity.toFixed(2),
+        ocr_crisp: (this.state.ocr_crisp || 0).toFixed(2),
+        aspect: this.socialTemplate,
+        target_mp: String(exp.targetMp),
+        custom_w: String(exp.customW),
+        custom_h: String(exp.customH),
+        format: this.exportFormat,
+        quality: String(this.exportQuality),
+        frame_style: this.frameStyle,
       });
       let res = null;
       try {
@@ -987,19 +1446,22 @@ class LuminaApp {
 
       let resHeader;
       let blob;
+      let ext = this.exportFormat;
       if (!res || res.status === 404 || res.status === 405) {
         const out = await this._renderOffscreenJpeg(1920, false);
         blob = out.blob;
+        ext = out.ext;
         resHeader = `${out.resolution} • WebGL2`;
       } else if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       } else {
-        resHeader = res.headers.get('X-Output-Resolution') || 'HD';
+        const mpHdr = res.headers.get('X-Output-Megapixels');
+        resHeader = `${res.headers.get('X-Output-Resolution') || 'HD'}${mpHdr ? ` (${mpHdr} MP)` : ''}`;
         blob = await res.blob();
       }
 
-      triggerDownload(blob, `${this.currentBasename}-clean-hd.jpg`);
-      showToast(`Downloaded Clean HD Master (${resHeader}) — No Watermark!`, 'success');
+      triggerDownload(blob, `${this.currentBasename}-clean-${this.socialTemplate}.${ext}`);
+      showToast(`Downloaded ${ext.toUpperCase()} (${resHeader}) — No Watermark!`, 'success');
     } catch (err) {
       showToast(`Clean HD export failed: ${err.message}`, 'error');
     } finally {
@@ -1027,12 +1489,14 @@ class LuminaApp {
     textEl.textContent = 'Rendering 4K Ultra-HD Master (3840p)…';
 
     try {
+      const exp = this._getTargetExportParams(true);
       const qs = new URLSearchParams({
         shadow_lift: this.state.shadow_lift.toFixed(2),
         denoise: this.state.denoise.toFixed(2),
         warmth: this.state.warmth.toFixed(2),
         contrast: this.state.contrast.toFixed(2),
         clarity: this.state.clarity.toFixed(2),
+        ocr_crisp: (this.state.ocr_crisp || 0).toFixed(2),
         light_x: this.state.light_x.toFixed(3),
         light_y: this.state.light_y.toFixed(3),
         light_z: this.state.light_z.toFixed(3),
@@ -1042,6 +1506,13 @@ class LuminaApp {
         bokeh_blur: this.state.bokeh_blur.toFixed(2),
         focal_depth: this.state.focal_depth.toFixed(2),
         film_lut: this.state.film_lut,
+        aspect: this.socialTemplate,
+        target_mp: String(exp.targetMp),
+        custom_w: String(exp.customW),
+        custom_h: String(exp.customH),
+        format: this.exportFormat,
+        quality: String(this.exportQuality),
+        frame_style: this.frameStyle,
       });
 
       let res = null;
@@ -1061,15 +1532,17 @@ class LuminaApp {
       if (res && res.status === 402) {
         this.checkout.invalidatePass();
         this.checkout.openCheckout(() => this._exportVip4K());
-        showToast('Lifetime VIP Pass required for 4K Ultra-HD exports.', 'vip');
+        showToast('Lifetime VIP Pass required for 4K/24MP Master exports.', 'vip');
         return;
       }
 
       let resHeader;
       let blob;
+      let ext = this.exportFormat;
       if (!res || res.status === 404 || res.status === 405) {
         const out = await this._renderOffscreenJpeg(3840, true);
         blob = out.blob;
+        ext = out.ext;
         resHeader = `${out.resolution} • WebGL2`;
         if (typeof this.checkout.recordLocalExport === 'function') {
           this.checkout.recordLocalExport();
@@ -1078,12 +1551,13 @@ class LuminaApp {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || errData.detail || `HTTP ${res.status}`);
       } else {
-        resHeader = res.headers.get('X-Output-Resolution') || '3840px';
+        const mpHdr = res.headers.get('X-Output-Megapixels');
+        resHeader = `${res.headers.get('X-Output-Resolution') || '3840px'}${mpHdr ? ` (${mpHdr} MP)` : ''}`;
         blob = await res.blob();
       }
 
-      triggerDownload(blob, `${this.currentBasename}-lumina3d-4k-master.jpg`);
-      showToast(`Exported 4K Ultra-HD Master (${resHeader})!`, 'vip');
+      triggerDownload(blob, `${this.currentBasename}-lumina3d-vip-${this.socialTemplate}.${ext}`);
+      showToast(`Exported VIP Master ${ext.toUpperCase()} (${resHeader})!`, 'vip');
     } catch (err) {
       showToast(`4K export failed: ${err.message}`, 'error');
     } finally {

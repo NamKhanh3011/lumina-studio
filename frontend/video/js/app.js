@@ -1,11 +1,21 @@
 /**
  * CineGrade — Video Cinema Studio Controller (Module 3 of Lumina Studio)
+ * Includes OCR Scan, 400% Pixel Loupe, 12 Viral Presets, Social Templates, MP/Custom WxH & Formats.
  */
 
 import { VideoShaderEngine } from './video-shader.js';
 import { VideoAudioEngine } from './video-audio.js';
-import { exportGradedVideo } from './exporter.js';
+import { exportGradedVideo, exportGradedFrameSnapshot } from './exporter.js';
 import { VideoCheckoutManager } from './checkout.js';
+import {
+  VIRAL_PRESETS,
+  SOCIAL_TEMPLATES,
+  SOCIAL_FRAMES,
+  VIDEO_MP_PRESETS,
+  getTemplateById,
+  computeExactDimensions,
+  scanCanvasOcrZones,
+} from '../../shared/presets.js?v=1';
 
 const DEFAULT_STATE = {
   shadowLift: 0.55,
@@ -14,6 +24,7 @@ const DEFAULT_STATE = {
   saturation: 0.14,
   warmth: 0.08,
   clarity: 0.25,
+  ocrCrisp: 0.15,
   lut: 'cyber_neon',
   halation: 0.35,
   spotlight: 0.30,
@@ -43,6 +54,17 @@ let lastFrameTs = performance.now();
 let currentObjectUrl = null;
 let exportAbort = null;
 let toastTimer = null;
+
+// Social / MP / Format / OCR state
+let frameStyle = 'none';
+let mpPreset = 'auto';
+let customW = 1080;
+let customH = 1920;
+let videoFormat = 'auto';
+let exportFps = 30;
+let exportBitrate = 8;
+let loupeEnabled = false;
+let safeGridEnabled = false;
 
 // DOM refs
 const videoEl = document.getElementById('source-video');
@@ -74,13 +96,13 @@ const exportProgressTextEl = document.getElementById('export-progress-text');
 const btnCancelExport = document.getElementById('btn-cancel-export');
 const toastEl = document.getElementById('toast-el');
 
-// Offscreen procedural fallback canvas (used only if browser cannot decode WebM demo)
+// Offscreen procedural fallback canvas
 const fallbackCanvas = document.createElement('canvas');
 fallbackCanvas.width = 640;
 fallbackCanvas.height = 360;
 const fallbackCtx = fallbackCanvas.getContext('2d');
 
-const shader = new VideoShaderEngine(canvasEl);
+const shader = new VideoShaderEngine(canvasEl, { preserveDrawingBuffer: true });
 const audioEngine = new VideoAudioEngine(videoEl);
 
 function showToast(msg, kind = 'info') {
@@ -114,22 +136,85 @@ function fmtTime(sec) {
   return `${mm}:${ss}`;
 }
 
+function getSourceDims() {
+  return {
+    srcW: useFallbackCanvas ? fallbackCanvas.width : (videoEl.videoWidth || 640),
+    srcH: useFallbackCanvas ? fallbackCanvas.height : (videoEl.videoHeight || 360),
+  };
+}
+
 function syncCanvasResolution() {
-  const srcW = useFallbackCanvas ? fallbackCanvas.width : (videoEl.videoWidth || 640);
-  const srcH = useFallbackCanvas ? fallbackCanvas.height : (videoEl.videoHeight || 360);
+  const { srcW, srcH } = getSourceDims();
+  const tpl = getTemplateById(state.aspect);
   let outW = srcW;
   let outH = srcH;
-  if (state.aspect === '9:16') {
-    outH = Math.max(srcH, 720);
-    outW = Math.round(outH * (9 / 16));
-  } else if (state.aspect === '16:9') {
-    outW = Math.max(srcW, 960);
-    outH = Math.round(outW * (9 / 16));
+  if (tpl.ratio && tpl.id !== 'cinema_239') {
+    if (tpl.ratio >= 1) {
+      outW = Math.max(srcW, 960);
+      outH = Math.round(outW / tpl.ratio);
+    } else {
+      outH = Math.max(srcH, 720);
+      outW = Math.round(outH * tpl.ratio);
+    }
   }
   if (canvasEl.width !== outW || canvasEl.height !== outH) {
     canvasEl.width = outW;
     canvasEl.height = outH;
   }
+  updateMpReadout();
+  updateSafeZoneOverlay();
+}
+
+function getExportDims(isVip) {
+  const { srcW, srcH } = getSourceDims();
+  const mpObj = VIDEO_MP_PRESETS.find((p) => p.id === mpPreset);
+  const targetMp = mpObj && mpObj.mp > 0 ? mpObj.mp : 0;
+  const useCustom = mpPreset === 'custom';
+  return {
+    targetMp: useCustom ? 0 : targetMp,
+    customW: useCustom ? customW : 0,
+    customH: useCustom ? customH : 0,
+    dims: computeExactDimensions({
+      srcW,
+      srcH,
+      templateId: state.aspect,
+      targetMp: useCustom ? 0 : (isVip ? targetMp : Math.min(3.7, targetMp)),
+      customW: useCustom ? customW : 0,
+      customH: useCustom ? customH : 0,
+      defaultLongEdge: isVip ? 3840 : 1280,
+      maxLongEdge: isVip ? 3840 : 1920,
+    }),
+  };
+}
+
+function updateMpReadout() {
+  const el = document.getElementById('mp-live-readout');
+  if (!el) return;
+  const { dims } = getExportDims(Boolean(checkout.isActive));
+  el.textContent = `${dims.width}×${dims.height} • ${dims.megapixels} MP`;
+}
+
+function updateSafeZoneOverlay() {
+  const el = document.getElementById('safe-zone-overlay');
+  if (!el) return;
+  if (!safeGridEnabled) {
+    el.classList.add('hidden');
+    return;
+  }
+  const tpl = getTemplateById(state.aspect);
+  const vw = viewportEl.clientWidth || 1;
+  const vh = viewportEl.clientHeight || 1;
+  const ratio = tpl.ratio || (vw / Math.max(1, vh));
+  let w = vw;
+  let h = w / ratio;
+  if (h > vh) {
+    h = vh;
+    w = h * ratio;
+  }
+  const left = (vw - w) / 2;
+  const top = (vh - h) / 2;
+  el.innerHTML = `<div class="safe-zone-frame" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;"><span class="safe-zone-label">${tpl.name}</span></div>`;
+  el.classList.remove('hidden');
 }
 
 function drawProceduralFallback(t) {
@@ -142,7 +227,6 @@ function drawProceduralFallback(t) {
   fallbackCtx.fillStyle = g;
   fallbackCtx.fillRect(0, 0, w, h);
 
-  // Moving neon bokeh orbs
   const orbs = [
     { c: 'rgba(255,180,70,0.85)', y: 0.56, r: 22, s: 0.25, o: 0.1 },
     { c: 'rgba(40,220,255,0.8)', y: 0.44, r: 28, s: 0.18, o: 0.45 },
@@ -160,7 +244,6 @@ function drawProceduralFallback(t) {
     fallbackCtx.fill();
   }
 
-  // Dark silhouette
   const cx = w * (0.48 + 0.05 * Math.sin(t * Math.PI * 2));
   fallbackCtx.fillStyle = '#12141c';
   fallbackCtx.beginPath();
@@ -186,10 +269,8 @@ function updateSplitAndOrbUI() {
 
 function updateTrimUI() {
   const dur = Math.max(0.25, duration);
-  const leftPct = (trimStart / dur) * 100;
-  const rightPct = 100 - (trimEnd / dur) * 100;
-  trimRangeEl.style.left = `${leftPct.toFixed(2)}%`;
-  trimRangeEl.style.right = `${rightPct.toFixed(2)}%`;
+  trimRangeEl.style.left = `${((trimStart / dur) * 100).toFixed(2)}%`;
+  trimRangeEl.style.right = `${(100 - (trimEnd / dur) * 100).toFixed(2)}%`;
   trimSummaryEl.textContent = `${trimStart.toFixed(1)}s → ${trimEnd.toFixed(1)}s (${(trimEnd - trimStart).toFixed(1)}s)`;
 }
 
@@ -254,6 +335,7 @@ function syncSliders() {
     ['sl-saturation', 'out-saturation', state.saturation, (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`],
     ['sl-warmth', 'out-warmth', state.warmth, (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`],
     ['sl-clarity', 'out-clarity', state.clarity, (v) => `${Math.round(v * 100)}%`],
+    ['sl-ocr-crisp', 'out-ocr-crisp', state.ocrCrisp, (v) => `${Math.round(v * 100)}%`],
     ['sl-halation', 'out-halation', state.halation, (v) => `${Math.round(v * 100)}%`],
     ['sl-spotlight', 'out-spotlight', state.spotlight, (v) => `${Math.round(v * 100)}%`],
     ['sl-grain', 'out-grain', state.grain, (v) => `${Math.round(v * 100)}%`],
@@ -295,6 +377,177 @@ function renderSampleStrip() {
   }
 }
 
+function initPresetAndSocialUI() {
+  // 12 Viral Presets
+  const presetGrid = document.getElementById('viral-preset-grid');
+  presetGrid.innerHTML = '';
+  for (const preset of VIRAL_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'viral-chip';
+    btn.innerHTML = `<span class="viral-swatch" style="background:${preset.swatch}"></span><span class="viral-chip-meta"><strong>${preset.name}</strong><span>${preset.tag}</span></span>`;
+    btn.addEventListener('click', () => {
+      presetGrid.querySelectorAll('.viral-chip').forEach((c) => c.classList.toggle('active', c === btn));
+      Object.assign(state, preset.video);
+      syncSliders();
+      syncLutChips();
+      updateSplitAndOrbUI();
+      showToast(`Applied "${preset.name}"!`, 'vip');
+    });
+    presetGrid.appendChild(btn);
+  }
+
+  // 8 Social Templates
+  const aspectGrid = document.getElementById('aspect-grid');
+  aspectGrid.innerHTML = '';
+  for (const tpl of SOCIAL_TEMPLATES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `preset-chip ${tpl.id === state.aspect ? 'active' : ''}`;
+    btn.dataset.aspect = tpl.id;
+    btn.innerHTML = `<span>${tpl.short}</span><span class="mono" style="font-size:9.5px;color:var(--text-secondary)">${tpl.platform}</span>`;
+    btn.addEventListener('click', () => {
+      state.aspect = tpl.id;
+      if (tpl.defaultW > 0 && tpl.defaultH > 0) {
+        customW = tpl.defaultW;
+        customH = tpl.defaultH;
+        document.getElementById('input-custom-w').value = String(tpl.defaultW);
+        document.getElementById('input-custom-h').value = String(tpl.defaultH);
+      }
+      syncAspectChips();
+      syncCanvasResolution();
+    });
+    aspectGrid.appendChild(btn);
+  }
+
+  // Social Border Frames
+  const frameSel = document.getElementById('select-frame-style');
+  frameSel.innerHTML = SOCIAL_FRAMES.map((f) => `<option value="${f.id}">${f.name}</option>`).join('');
+  frameSel.addEventListener('change', () => { frameStyle = frameSel.value; });
+
+  // Target MP selector
+  const mpSel = document.getElementById('select-mp-preset');
+  const customRow = document.getElementById('custom-dim-row');
+  mpSel.innerHTML = VIDEO_MP_PRESETS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+  mpSel.addEventListener('change', () => {
+    mpPreset = mpSel.value;
+    customRow.classList.toggle('hidden', mpPreset !== 'custom');
+    updateMpReadout();
+  });
+
+  const cw = document.getElementById('input-custom-w');
+  const ch = document.getElementById('input-custom-h');
+  const onDim = () => {
+    customW = Math.max(64, Math.min(3840, Number(cw.value) || 1080));
+    customH = Math.max(64, Math.min(3840, Number(ch.value) || 1920));
+    updateMpReadout();
+  };
+  cw.addEventListener('input', onDim);
+  ch.addEventListener('input', onDim);
+
+  // Format / FPS / Bitrate
+  document.getElementById('select-video-format').addEventListener('change', (e) => { videoFormat = e.target.value; });
+  document.getElementById('select-export-fps').addEventListener('change', (e) => { exportFps = Number(e.target.value) || 30; });
+  document.getElementById('select-export-bitrate').addEventListener('change', (e) => { exportBitrate = Number(e.target.value) || 8; });
+
+  // Grab Frame Snapshot
+  document.getElementById('btn-grab-frame').addEventListener('click', async () => {
+    try {
+      const { srcW, srcH } = getSourceDims();
+      const exp = getExportDims(Boolean(checkout.isActive));
+      const source = useFallbackCanvas ? fallbackCanvas : videoEl;
+      const snap = await exportGradedFrameSnapshot({
+        source,
+        params: state,
+        srcW,
+        srcH,
+        targetMp: exp.targetMp,
+        customW: exp.customW,
+        customH: exp.customH,
+        frameStyle,
+        format: 'png',
+        quality: 95,
+        isVip: Boolean(checkout.isActive),
+      });
+      showToast(`Saved frame ${snap.width}×${snap.height} (${snap.filename})!`, 'vip');
+    } catch (err) {
+      showToast(`Snapshot error: ${err.message}`, 'error');
+    }
+  });
+
+  // OCR Scan on Current Frame
+  const ocrBtn = document.getElementById('btn-ocr-scan');
+  const ocrOverlay = document.getElementById('ocr-overlay');
+  const ocrMetrics = document.getElementById('ocr-metrics-bar');
+  ocrBtn.addEventListener('click', () => {
+    const already = !ocrOverlay.classList.contains('hidden') && ocrBtn.classList.contains('active');
+    if (already) {
+      ocrOverlay.classList.add('hidden');
+      ocrBtn.classList.remove('active');
+      return;
+    }
+    const data = scanCanvasOcrZones(canvasEl);
+    ocrOverlay.innerHTML = '';
+    for (const z of (data.zones || [])) {
+      const box = document.createElement('div');
+      box.className = 'ocr-box';
+      box.style.left = `${(z.x * 100).toFixed(2)}%`;
+      box.style.top = `${(z.y * 100).toFixed(2)}%`;
+      box.style.width = `${(z.w * 100).toFixed(2)}%`;
+      box.style.height = `${(z.h * 100).toFixed(2)}%`;
+      box.innerHTML = `<span class="ocr-box-tag">${z.label} ${z.sharpness}%</span>`;
+      ocrOverlay.appendChild(box);
+    }
+    ocrOverlay.classList.remove('hidden');
+    ocrBtn.classList.add('active');
+    ocrMetrics.innerHTML = `<strong>${data.width}×${data.height}</strong> (${data.megapixels} MP) • Sharpness <strong>${data.sharpness_score}/100</strong> • ${(data.zones || []).length} zones`;
+    showToast(`Frame OCR: ${data.megapixels} MP • Sharpness ${data.sharpness_score}/100`, 'info');
+  });
+
+  // 400% Pixel Loupe
+  const loupeBtn = document.getElementById('btn-pixel-loupe');
+  const loupeEl = document.getElementById('pixel-loupe');
+  const loupeCanvas = document.getElementById('loupe-canvas');
+  const loupeInfo = document.getElementById('loupe-info');
+  const loupeCtx = loupeCanvas.getContext('2d');
+  loupeBtn.addEventListener('click', () => {
+    loupeEnabled = !loupeEnabled;
+    loupeBtn.classList.toggle('active', loupeEnabled);
+    loupeEl.classList.toggle('hidden', !loupeEnabled);
+  });
+  viewportEl.addEventListener('pointermove', (e) => {
+    if (!loupeEnabled) return;
+    const rect = canvasEl.getBoundingClientRect();
+    const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
+    const sx = Math.min(canvasEl.width - 1, Math.max(0, Math.floor(nx * canvasEl.width)));
+    const sy = Math.min(canvasEl.height - 1, Math.max(0, Math.floor(ny * canvasEl.height)));
+    const patch = 15;
+    const half = Math.floor(patch / 2);
+    loupeCtx.imageSmoothingEnabled = false;
+    loupeCtx.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
+    loupeCtx.drawImage(canvasEl, Math.max(0, sx - half), Math.max(0, sy - half), patch, patch, 0, 0, loupeCanvas.width, loupeCanvas.height);
+    const mid = loupeCanvas.width / 2;
+    loupeCtx.strokeStyle = 'rgba(34,211,238,0.9)';
+    loupeCtx.strokeRect(mid - 4, mid - 4, 8, 8);
+    try {
+      const px = loupeCtx.getImageData(mid, mid, 1, 1).data;
+      const hex = `#${[px[0], px[1], px[2]].map((c) => c.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+      loupeInfo.textContent = `${sx},${sy} • ${hex}`;
+    } catch {
+      loupeInfo.textContent = `${sx},${sy}`;
+    }
+  });
+
+  // Safe Grid Toggle
+  const safeBtn = document.getElementById('btn-safe-grid');
+  safeBtn.addEventListener('click', () => {
+    safeGridEnabled = !safeGridEnabled;
+    safeBtn.classList.toggle('active', safeGridEnabled);
+    updateSafeZoneOverlay();
+  });
+}
+
 async function initSamples() {
   let list = [];
   try {
@@ -331,6 +584,7 @@ bindSlider('sl-contrast', 'out-contrast', 'contrast', (v) => `${v >= 0 ? '+' : '
 bindSlider('sl-saturation', 'out-saturation', 'saturation', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`);
 bindSlider('sl-warmth', 'out-warmth', 'warmth', (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`);
 bindSlider('sl-clarity', 'out-clarity', 'clarity', (v) => `${Math.round(v * 100)}%`);
+bindSlider('sl-ocr-crisp', 'out-ocr-crisp', 'ocrCrisp', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-halation', 'out-halation', 'halation', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-spotlight', 'out-spotlight', 'spotlight', (v) => `${Math.round(v * 100)}%`);
 bindSlider('sl-grain', 'out-grain', 'grain', (v) => `${Math.round(v * 100)}%`);
@@ -353,15 +607,16 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   showToast('Reset to balanced cinema defaults.');
 });
 
-// Tabs
+// 4-Tab Dock Switching
 document.querySelectorAll('#dock-tabs .dock-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('#dock-tabs .dock-tab').forEach((t) => t.classList.remove('active'));
     tab.classList.add('active');
     const id = tab.dataset.tab;
+    document.getElementById('tab-presets').classList.toggle('hidden', id !== 'presets');
     document.getElementById('tab-clean').classList.toggle('hidden', id !== 'clean');
     document.getElementById('tab-cinema').classList.toggle('hidden', id !== 'cinema');
-    document.getElementById('tab-audio').classList.toggle('hidden', id !== 'audio');
+    document.getElementById('tab-social').classList.toggle('hidden', id !== 'social');
   });
 });
 
@@ -375,19 +630,11 @@ document.querySelectorAll('#view-mode-group .seg-btn').forEach((btn) => {
   });
 });
 
-// LUT & Aspect chips
+// LUT chips
 document.querySelectorAll('#lut-grid .preset-chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.lut = btn.dataset.lut;
     syncLutChips();
-  });
-});
-
-document.querySelectorAll('#aspect-grid .preset-chip').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.aspect = btn.dataset.aspect;
-    syncAspectChips();
-    syncCanvasResolution();
   });
 });
 
@@ -482,7 +729,7 @@ viewportEl.addEventListener('drop', (e) => {
   handleVideoFile(e.dataTransfer?.files?.[0]);
 });
 
-// Interactive Split Curtain & Spotlight Orb drag
+// Split Curtain & Spotlight Orb Drag
 let dragTarget = null;
 splitLineEl.addEventListener('pointerdown', (e) => {
   dragTarget = 'split';
@@ -497,15 +744,12 @@ window.addEventListener('pointermove', (e) => {
   const rect = viewportEl.getBoundingClientRect();
   const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
   const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
-  if (dragTarget === 'split') {
-    state.splitX = Math.min(0.95, Math.max(0.05, x));
-  } else if (dragTarget === 'orb') {
-    state.spotX = x;
-    state.spotY = y;
-  }
+  if (dragTarget === 'split') state.splitX = Math.min(0.95, Math.max(0.05, x));
+  else if (dragTarget === 'orb') { state.spotX = x; state.spotY = y; }
   updateSplitAndOrbUI();
 });
 window.addEventListener('pointerup', () => { dragTarget = null; });
+window.addEventListener('resize', () => updateSafeZoneOverlay());
 
 // Exports
 async function runExport(isVip) {
@@ -517,9 +761,12 @@ async function runExport(isVip) {
     }
   }
 
+  const exp = getExportDims(isVip);
   exportAbort = new AbortController();
   exportOverlayEl.classList.remove('hidden');
-  exportOverlayTitleEl.textContent = isVip ? 'Mastering 4K Cinema Video (60fps)…' : 'Exporting Clean HD Video ($0)…';
+  exportOverlayTitleEl.textContent = isVip
+    ? `Mastering VIP ${exp.dims.width}×${exp.dims.height} (${exp.dims.megapixels} MP)…`
+    : `Exporting Free HD ${exp.dims.width}×${exp.dims.height}…`;
   exportProgressFillEl.style.width = '2%';
 
   try {
@@ -533,6 +780,13 @@ async function runExport(isVip) {
       trimEnd,
       speed: state.speed,
       isVip,
+      targetMp: exp.targetMp,
+      customW: exp.customW,
+      customH: exp.customH,
+      videoFormat,
+      fps: exportFps,
+      bitrateMbps: exportBitrate,
+      frameStyle,
       signal: exportAbort.signal,
       onProgress: (p, text) => {
         exportProgressFillEl.style.width = `${Math.round(p * 100)}%`;
@@ -578,12 +832,8 @@ function tick(now) {
     shader.render(fallbackCanvas, state, fallbackCanvas.width, fallbackCanvas.height);
   } else {
     if (!videoEl.paused && videoEl.currentTime >= trimEnd - 0.02) {
-      if (state.loop) {
-        videoEl.currentTime = trimStart;
-      } else {
-        videoEl.pause();
-        setPlayButtonLabel(false);
-      }
+      if (state.loop) videoEl.currentTime = trimStart;
+      else { videoEl.pause(); setPlayButtonLabel(false); }
     }
     curT = videoEl.currentTime || 0;
     if (videoEl.readyState >= 2) {
@@ -600,8 +850,10 @@ function tick(now) {
 // Boot
 syncSliders();
 syncLutChips();
+initPresetAndSocialUI();
 syncAspectChips();
 updateSplitAndOrbUI();
+updateMpReadout();
 checkout.verifyStoredPass();
 initSamples();
 requestAnimationFrame(tick);

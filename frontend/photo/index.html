@@ -12,8 +12,8 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=4">
-  <link rel="stylesheet" href="./css/darkroom.css?v=4">
+  <link rel="stylesheet" href="./css/variables.css?v=6">
+  <link rel="stylesheet" href="./css/darkroom.css?v=6">
 </head>
 <body>
   <div class="app-shell">
@@ -111,6 +111,12 @@
           Inspect Normal Map
         </button>
       </div>
+
+      <div class="tool-toggle-group" role="group" aria-label="OCR and Pixel inspection tools">
+        <button id="btn-ocr-scan" class="tool-toggle-btn" type="button" title="Scan text &amp; high-detail sharpness zones">OCR Scan</button>
+        <button id="btn-pixel-loupe" class="tool-toggle-btn" type="button" title="400% pixel magnifier loupe">Pixel Loupe</button>
+        <button id="btn-safe-grid" class="tool-toggle-btn" type="button" title="Toggle IG/FB/TikTok safe-zone guide">Safe Grid</button>
+      </div>
     </div>
 
     <!-- ── Main Workspace ───────────────────────────────────── -->
@@ -144,6 +150,14 @@
             <div class="light-orb-core"></div>
             <span id="light-orb-label" class="light-orb-label">KEY 0.28, 0.24</span>
           </div>
+
+          <!-- OCR Zones, Social Safe-Zone Grid & 400% Pixel Loupe -->
+          <div id="ocr-overlay" class="ocr-overlay hidden" aria-hidden="true"></div>
+          <div id="safe-zone-overlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
+          <div id="pixel-loupe" class="pixel-loupe hidden" aria-hidden="true">
+            <canvas id="loupe-canvas" width="112" height="112"></canvas>
+            <div id="loupe-info" class="loupe-info">0,0 &bull; #000000</div>
+          </div>
         </div>
 
         <div id="stage-status" class="stage-status busy" role="status" aria-live="polite">
@@ -167,13 +181,16 @@
         <!-- Mobile Category Tabs (shown <= 900px) -->
         <nav id="mobile-dock-tabs" class="mobile-dock-tabs" role="tablist" aria-label="Control categories">
           <button class="dock-tab-btn" type="button" role="tab" aria-selected="false" data-dock-tab="clean">
-            Clean HD ($0)
+            Clean &amp; Look
           </button>
           <button class="dock-tab-btn active" type="button" role="tab" aria-selected="true" data-dock-tab="light">
             &#9733; 3D Light
           </button>
           <button class="dock-tab-btn" type="button" role="tab" aria-selected="false" data-dock-tab="lens">
             f/1.4 &amp; Film
+          </button>
+          <button class="dock-tab-btn" type="button" role="tab" aria-selected="false" data-dock-tab="social">
+            Face &amp; MP
           </button>
         </nav>
 
@@ -226,6 +243,107 @@
                 <span id="val-contrast" class="slider-val">+0.15</span>
               </div>
               <input id="slider-contrast" class="optical-slider" type="range" min="-0.3" max="0.6" step="0.01" value="0.15">
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-meta">
+                <label class="slider-label" for="slider-ocr-crisp">OCR Ultra-Crisp Deblur</label>
+                <span id="val-ocr-crisp" class="slider-val">0.00</span>
+              </div>
+              <input id="slider-ocr-crisp" class="optical-slider" type="range" min="0" max="1" step="0.01" value="0.00">
+            </div>
+
+            <div class="sub-label" style="margin-top:8px;">
+              <span>12 Viral Internet Presets</span>
+              <span class="mono">1-Click</span>
+            </div>
+            <div id="viral-preset-grid" class="viral-preset-grid" role="group" aria-label="Trending viral color presets"></div>
+          </section>
+
+          <!-- Section 3: AI Face Identity Restore (Anti-Drift) + Social Templates / Megapixel / Formats -->
+          <section class="dock-section social-section" data-mobile-pane="social">
+            <div class="section-header">
+              <div class="section-title-group">
+                <h2 class="section-title">AI Face Fix</h2>
+                <span class="section-tag free">Anti-Drift</span>
+              </div>
+              <button id="btn-undo-face-fix" class="btn-reset hidden" type="button">Undo Fix</button>
+            </div>
+            <div class="face-fix-card">
+              <p class="face-fix-desc">Giữ chuẩn 100% nét mặt gốc khi ảnh AI (Gemini/Midjourney) đổi đồ hoặc xóa nền bị lệch mặt khi zoom lớn.</p>
+              <button id="btn-upload-face-ref" class="btn-ghost-sm full-btn" type="button">
+                <span>+ Tải ảnh gốc (Ref Face)</span>
+              </button>
+              <input id="face-ref-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+              <div id="face-ref-status" class="ocr-metrics-bar">Chưa chọn ảnh mặt gốc</div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><label class="slider-label" for="slider-face-blend">Face Lock Strength</label><span id="val-face-blend" class="slider-val">0.92</span></div>
+                <input id="slider-face-blend" class="optical-slider" type="range" min="0.2" max="1" step="0.01" value="0.92">
+              </div>
+              <div class="slider-row">
+                <div class="slider-meta"><label class="slider-label" for="slider-face-color">Skin Color Match</label><span id="val-face-color" class="slider-val">0.85</span></div>
+                <input id="slider-face-color" class="optical-slider" type="range" min="0" max="1" step="0.01" value="0.85">
+              </div>
+              <div class="slider-row">
+                <div class="slider-meta"><label class="slider-label" for="slider-face-feather">Edge Feather</label><span id="val-face-feather" class="slider-val">0.35</span></div>
+                <input id="slider-face-feather" class="optical-slider" type="range" min="0.05" max="0.95" step="0.01" value="0.35">
+              </div>
+              <div class="slider-row">
+                <div class="slider-meta"><label class="slider-label" for="slider-face-scale">Face Scale</label><span id="val-face-scale" class="slider-val">1.00×</span></div>
+                <input id="slider-face-scale" class="optical-slider" type="range" min="0.75" max="1.35" step="0.01" value="1.00">
+              </div>
+              <button id="btn-apply-face-fix" class="btn-export btn-export-free" type="button" disabled>
+                <span>Khôi phục nét mặt gốc (Anti-Drift)</span>
+              </button>
+            </div>
+
+            <div class="sub-label" style="margin-top:12px;">
+              <span>OCR / Megapixel Precision</span>
+              <span id="mp-live-readout" class="mono accent-text">&mdash;</span>
+            </div>
+            <div id="ocr-metrics-bar" class="ocr-metrics-bar">Nhấn <strong>OCR Scan</strong> để đo độ nét &amp; vùng chi tiết.</div>
+
+            <div class="sub-label" style="margin-top:10px;">
+              <span>IG / FB / TikTok Templates</span>
+              <span class="mono">Crop</span>
+            </div>
+            <div id="social-template-grid" class="social-template-grid" role="group" aria-label="Social media aspect templates"></div>
+
+            <div class="form-row-compact">
+              <label class="form-label" for="select-frame-style">Social Border Frame</label>
+              <select id="select-frame-style" class="compact-select"></select>
+            </div>
+
+            <div class="form-row-compact">
+              <label class="form-label" for="select-mp-preset">Target Megapixels</label>
+              <select id="select-mp-preset" class="compact-select"></select>
+            </div>
+
+            <div id="custom-dim-row" class="custom-dim-row hidden">
+              <div>
+                <label class="form-label" for="input-custom-w">Width (px)</label>
+                <input id="input-custom-w" class="compact-input" type="number" min="64" max="6400" step="2" value="1080">
+              </div>
+              <div>
+                <label class="form-label" for="input-custom-h">Height (px)</label>
+                <input id="input-custom-h" class="compact-input" type="number" min="64" max="6400" step="2" value="1350">
+              </div>
+            </div>
+
+            <div class="format-row">
+              <div>
+                <label class="form-label" for="select-export-format">Export Format</label>
+                <select id="select-export-format" class="compact-select">
+                  <option value="jpg" selected>JPEG (.jpg)</option>
+                  <option value="png">PNG Lossless (.png)</option>
+                  <option value="webp">WebP (.webp)</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="slider-export-quality">Quality <span id="val-export-quality" class="mono">95%</span></label>
+                <input id="slider-export-quality" class="optical-slider" type="range" min="70" max="100" step="1" value="95">
+              </div>
             </div>
           </section>
 
@@ -487,6 +605,6 @@
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </body>
 </html>

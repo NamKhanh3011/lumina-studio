@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hmac
 import json
 import mimetypes
@@ -78,7 +79,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         )
         self.send_header(
             "Access-Control-Expose-Headers",
-            "X-Output-Resolution, X-Audio-Format, Content-Disposition, Accept-Ranges, Content-Range",
+            "X-Output-Resolution, X-Output-Megapixels, X-Audio-Format, Content-Disposition, Accept-Ranges, Content-Range",
         )
 
     def _send_bytes(
@@ -220,26 +221,73 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._send_json(200, vision_engine.analyze_depth_and_normals(raw))
                 return
 
+            if route == "/api/ocr-scan":
+                raw = self._read_body()
+                if not raw:
+                    self._send_json(400, {"error": "empty_image", "message": "Image body is required."})
+                    return
+                self._send_json(200, vision_engine.scan_ocr_zones(raw))
+                return
+
+            if route == "/api/face-restore":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                def _b64_to_bytes(val: Any) -> bytes:
+                    s = str(val or "").strip()
+                    if "," in s and s.startswith("data:"):
+                        s = s.split(",", 1)[1]
+                    return base64.b64decode(s) if s else b""
+                ai_bytes = _b64_to_bytes(payload.get("ai_image"))
+                ref_bytes = _b64_to_bytes(payload.get("ref_face_image"))
+                if not ai_bytes or not ref_bytes:
+                    self._send_json(400, {"error": "missing_images", "message": "Both ai_image and ref_face_image are required."})
+                    return
+                res = vision_engine.restore_face_identity(
+                    ai_bytes,
+                    ref_bytes,
+                    blend_strength=float(payload.get("blend_strength", 0.92)),
+                    color_match=float(payload.get("color_match", 0.85)),
+                    feather=float(payload.get("feather", 0.35)),
+                    scale=float(payload.get("scale", 1.0)),
+                    offset_x=float(payload.get("offset_x", 0.0)),
+                    offset_y=float(payload.get("offset_y", 0.0)),
+                )
+                self._send_json(200, res)
+                return
+
             if route == "/api/free-enhance":
                 raw = self._read_body()
                 if not raw:
                     self._send_json(400, {"error": "empty_image", "message": "Image body is required."})
                     return
-                jpeg, w, h = vision_engine.process_free_enhance(
+                out_bytes, w, h, ct, ext = vision_engine.process_free_enhance(
                     raw,
                     shadow_lift=_parse_float(qs, "shadow_lift", 0.65),
                     denoise=_parse_float(qs, "denoise", 0.50),
                     warmth=_parse_float(qs, "warmth", 0.0),
                     contrast=_parse_float(qs, "contrast", 0.15),
                     clarity=_parse_float(qs, "clarity", 0.25),
+                    ocr_crisp=_parse_float(qs, "ocr_crisp", 0.0),
+                    aspect=_parse_str(qs, "aspect", "original"),
+                    target_mp=_parse_float(qs, "target_mp", 0.0),
+                    custom_w=int(_parse_float(qs, "custom_w", 0)),
+                    custom_h=int(_parse_float(qs, "custom_h", 0)),
+                    out_format=_parse_str(qs, "format", "jpg"),
+                    quality=int(_parse_float(qs, "quality", 95)),
+                    frame_style=_parse_str(qs, "frame_style", "none"),
                 )
+                mp = round((w * h) / 1_000_000.0, 2)
                 self._send_bytes(
                     200,
-                    jpeg,
-                    "image/jpeg",
+                    out_bytes,
+                    ct,
                     {
                         "X-Output-Resolution": f"{w}x{h}",
-                        "Content-Disposition": 'attachment; filename="lumina-studio-clean-hd.jpg"',
+                        "X-Output-Megapixels": f"{mp:.2f}",
+                        "Content-Disposition": f'attachment; filename="lumina-studio-clean-hd.{ext}"',
                     },
                 )
                 return
@@ -266,6 +314,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "warmth": _parse_float(qs, "warmth", 0.0),
                     "contrast": _parse_float(qs, "contrast", 0.15),
                     "clarity": _parse_float(qs, "clarity", 0.25),
+                    "ocr_crisp": _parse_float(qs, "ocr_crisp", 0.0),
                     "light_x": _parse_float(qs, "light_x", 0.35),
                     "light_y": _parse_float(qs, "light_y", 0.30),
                     "light_z": _parse_float(qs, "light_z", 0.55),
@@ -275,17 +324,26 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "bokeh_blur": _parse_float(qs, "bokeh_blur", 0.35),
                     "focal_depth": _parse_float(qs, "focal_depth", 0.78),
                     "film_lut": _parse_str(qs, "film_lut", "none"),
+                    "aspect": _parse_str(qs, "aspect", "original"),
+                    "target_mp": _parse_float(qs, "target_mp", 0.0),
+                    "custom_w": int(_parse_float(qs, "custom_w", 0)),
+                    "custom_h": int(_parse_float(qs, "custom_h", 0)),
+                    "out_format": _parse_str(qs, "format", "jpg"),
+                    "quality": int(_parse_float(qs, "quality", 95)),
+                    "frame_style": _parse_str(qs, "frame_style", "none"),
                 }
-                jpeg, w, h = vision_engine.process_vip_4k(raw, params)
+                out_bytes, w, h, ct, ext = vision_engine.process_vip_4k(raw, params)
                 if not edge_trusted:
                     billing_db.increment_export(token)
+                mp = round((w * h) / 1_000_000.0, 2)
                 self._send_bytes(
                     200,
-                    jpeg,
-                    "image/jpeg",
+                    out_bytes,
+                    ct,
                     {
                         "X-Output-Resolution": f"{w}x{h}",
-                        "Content-Disposition": 'attachment; filename="lumina-studio-vip-4k.jpg"',
+                        "X-Output-Megapixels": f"{mp:.2f}",
+                        "Content-Disposition": f'attachment; filename="lumina-studio-vip-master.{ext}"',
                     },
                 )
                 return

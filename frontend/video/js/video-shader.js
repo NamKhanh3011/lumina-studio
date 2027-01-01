@@ -26,6 +26,7 @@ uniform float u_contrast;
 uniform float u_saturation;
 uniform float u_warmth;
 uniform float u_clarity;
+uniform float u_ocrCrisp;
 uniform int u_lut;
 uniform float u_halation;
 uniform float u_spotlight;
@@ -106,16 +107,24 @@ void main() {
 
   vec3 c = raw;
 
-  // 1) Clarity / 5-tap unsharp mask
-  if (u_clarity > 0.005) {
-    vec2 t = u_texelSize * 1.4;
-    vec3 blur = (
+  // 1) Clarity + OCR-grade 9-tap multi-scale micro-detail sharpening
+  float totalClarity = u_clarity + u_ocrCrisp * 1.1;
+  if (totalClarity > 0.005) {
+    vec2 t = u_texelSize * 1.15;
+    vec3 blurFine = (
       sampleBase(uv + vec2(t.x, 0.0)) +
       sampleBase(uv - vec2(t.x, 0.0)) +
       sampleBase(uv + vec2(0.0, t.y)) +
       sampleBase(uv - vec2(0.0, t.y))
     ) * 0.25;
-    c = clamp(c + (c - blur) * (u_clarity * 1.35), 0.0, 1.0);
+    vec2 t2 = u_texelSize * 2.6;
+    vec3 blurMed = (
+      sampleBase(uv + vec2(t2.x, t2.y)) +
+      sampleBase(uv + vec2(-t2.x, t2.y)) +
+      sampleBase(uv + vec2(t2.x, -t2.y)) +
+      sampleBase(uv + vec2(-t2.x, -t2.y))
+    ) * 0.25;
+    c = clamp(c + (c - blurFine) * (u_clarity * 1.15 + u_ocrCrisp * 1.35) + (c - blurMed) * (u_ocrCrisp * 0.55), 0.0, 1.0);
   }
 
   // 2) Exposure (EV stops)
@@ -277,7 +286,7 @@ export class VideoShaderEngine {
 
     const names = [
       'u_video', 'u_texelSize', 'u_shadowLift', 'u_exposure', 'u_contrast',
-      'u_saturation', 'u_warmth', 'u_clarity', 'u_lut', 'u_halation',
+      'u_saturation', 'u_warmth', 'u_clarity', 'u_ocrCrisp', 'u_lut', 'u_halation',
       'u_spotlight', 'u_spotPos', 'u_grain', 'u_time', 'u_splitX',
       'u_viewMode', 'u_cropScale', 'u_letterbox',
     ];
@@ -287,16 +296,28 @@ export class VideoShaderEngine {
   }
 
   _computeCrop(srcW, srcH, outW, outH, aspect) {
-    if (aspect === 'original' || aspect === '2.39:1') {
-      const targetBar = aspect === '2.39:1' ? 0.125 : 0.0;
-      return { cropX: 1.0, cropY: 1.0, letterbox: targetBar };
+    if (!aspect || aspect === 'original') {
+      return { cropX: 1.0, cropY: 1.0, letterbox: 0.0 };
     }
+    if (aspect === '2.39:1' || aspect === 'cinema_239') {
+      return { cropX: 1.0, cropY: 1.0, letterbox: 0.125 };
+    }
+    const targetRatios = {
+      ig_post_4x5: 4 / 5,
+      ig_square_1x1: 1.0,
+      ig_reels_9x16: 9 / 16,
+      '9:16': 9 / 16,
+      fb_post_191: 1200 / 630,
+      fb_cover: 1640 / 624,
+      yt_16x9: 16 / 9,
+      '16:9': 16 / 9,
+    };
+    const desiredAspect = targetRatios[aspect] || (outW / Math.max(1, outH));
     const srcAspect = srcW / Math.max(1, srcH);
-    const outAspect = outW / Math.max(1, outH);
-    if (srcAspect > outAspect) {
-      return { cropX: outAspect / srcAspect, cropY: 1.0, letterbox: 0.0 };
+    if (srcAspect > desiredAspect) {
+      return { cropX: desiredAspect / srcAspect, cropY: 1.0, letterbox: 0.0 };
     }
-    return { cropX: 1.0, cropY: srcAspect / outAspect, letterbox: 0.0 };
+    return { cropX: 1.0, cropY: srcAspect / desiredAspect, letterbox: 0.0 };
   }
 
   /**
@@ -341,6 +362,7 @@ export class VideoShaderEngine {
     gl.uniform1f(u.u_saturation, Number(params.saturation || 0));
     gl.uniform1f(u.u_warmth, Number(params.warmth || 0));
     gl.uniform1f(u.u_clarity, Number(params.clarity || 0));
+    gl.uniform1f(u.u_ocrCrisp, Number(params.ocrCrisp || 0));
     gl.uniform1i(u.u_lut, LUT_MAP[params.lut] ?? 0);
     gl.uniform1f(u.u_halation, Number(params.halation || 0));
     gl.uniform1f(u.u_spotlight, Number(params.spotlight || 0));

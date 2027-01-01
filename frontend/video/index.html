@@ -9,8 +9,8 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=1">
-  <link rel="stylesheet" href="./css/cinema.css?v=1">
+  <link rel="stylesheet" href="./css/variables.css?v=2">
+  <link rel="stylesheet" href="./css/cinema.css?v=2">
 </head>
 <body>
   <div class="app-shell">
@@ -56,10 +56,17 @@
       <section class="stage-pane">
         <div class="stage-toolbar">
           <span id="source-badge" class="source-badge">Loading demo clip&hellip;</span>
-          <div id="view-mode-group" class="segmented-control" role="tablist" aria-label="Preview compare mode">
-            <button class="seg-btn active" type="button" data-mode="split">Split</button>
-            <button class="seg-btn" type="button" data-mode="after">Graded</button>
-            <button class="seg-btn" type="button" data-mode="before">Original</button>
+          <div class="toolbar-right-group">
+            <div id="view-mode-group" class="segmented-control" role="tablist" aria-label="Preview compare mode">
+              <button class="seg-btn active" type="button" data-mode="split">Split</button>
+              <button class="seg-btn" type="button" data-mode="after">Graded</button>
+              <button class="seg-btn" type="button" data-mode="before">Original</button>
+            </div>
+            <div class="tool-toggle-group">
+              <button id="btn-ocr-scan" class="tool-toggle-btn" type="button">OCR Scan</button>
+              <button id="btn-pixel-loupe" class="tool-toggle-btn" type="button">Pixel Loupe</button>
+              <button id="btn-safe-grid" class="tool-toggle-btn" type="button">Safe Grid</button>
+            </div>
           </div>
         </div>
 
@@ -75,6 +82,13 @@
           </div>
 
           <div id="spot-orb" class="spot-orb hidden" title="Drag 3D Cinema Spotlight">&#10022;</div>
+
+          <div id="ocr-overlay" class="ocr-overlay hidden" aria-hidden="true"></div>
+          <div id="safe-zone-overlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
+          <div id="pixel-loupe" class="pixel-loupe hidden" aria-hidden="true">
+            <canvas id="loupe-canvas" width="112" height="112"></canvas>
+            <div id="loupe-info" class="loupe-info">0,0 &bull; #000000</div>
+          </div>
 
           <div id="export-overlay" class="export-overlay hidden">
             <div class="export-card">
@@ -137,15 +151,32 @@
           <div id="sample-strip" class="sample-strip"></div>
         </div>
 
-        <div id="dock-tabs" class="dock-tabs" role="tablist">
-          <button class="dock-tab active" type="button" data-tab="clean">Clean ($0)</button>
-          <button class="dock-tab vip-tab" type="button" data-tab="cinema">&#9733; Cinema LUT</button>
-          <button class="dock-tab" type="button" data-tab="audio">Audio &amp; Frame</button>
+        <div id="dock-tabs" class="dock-tabs four-tabs" role="tablist">
+          <button class="dock-tab active" type="button" data-tab="presets">Presets</button>
+          <button class="dock-tab" type="button" data-tab="clean">Clean ($0)</button>
+          <button class="dock-tab vip-tab" type="button" data-tab="cinema">&#9733; Cinema</button>
+          <button class="dock-tab" type="button" data-tab="social">Social &amp; MP</button>
         </div>
 
         <div class="dock-scroll">
+          <!-- Tab 0: 12 Viral Presets + OCR Sharpness -->
+          <div id="tab-presets" class="tab-pane">
+            <div class="section-label">
+              <span>12 Viral Internet Looks</span>
+              <span class="mono">1-Click</span>
+            </div>
+            <div id="viral-preset-grid" class="viral-preset-grid"></div>
+
+            <div class="control-row" style="margin-top:4px;">
+              <div class="control-head"><label for="sl-ocr-crisp">OCR Ultra-Crisp Deblur</label><output id="out-ocr-crisp">15%</output></div>
+              <input id="sl-ocr-crisp" type="range" min="0" max="1" step="0.01" value="0.15">
+            </div>
+
+            <div id="ocr-metrics-bar" class="ocr-metrics-bar">Nhấn <strong>OCR Scan</strong> để đo độ nét &amp; vùng chi tiết frame.</div>
+          </div>
+
           <!-- Tab 1: Free Clean Grade -->
-          <div id="tab-clean" class="tab-pane">
+          <div id="tab-clean" class="tab-pane hidden">
             <div class="section-label">
               <span>Zero-Watermark Free Grade</span>
               <button id="btn-reset" class="btn-reset" type="button">Reset</button>
@@ -204,11 +235,8 @@
               <div class="control-head"><label for="sl-grain">Film Grain Texture</label><output id="out-grain">12%</output></div>
               <input id="sl-grain" type="range" min="0" max="0.6" step="0.01" value="0.12" class="brass-range">
             </div>
-          </div>
 
-          <!-- Tab 3: Audio & Framing -->
-          <div id="tab-audio" class="tab-pane hidden">
-            <div class="section-label"><span>Web Audio Voice Chain</span></div>
+            <div class="section-label" style="margin-top:8px;"><span>Web Audio Voice Chain</span></div>
             <div class="control-row">
               <div class="control-head"><label for="sl-voice-clean">Voice Denoise &amp; Level</label><output id="out-voice-clean">60%</output></div>
               <input id="sl-voice-clean" type="range" min="0" max="1" step="0.01" value="0.60">
@@ -224,14 +252,68 @@
               </div>
               <input id="chk-studio-audio" type="checkbox">
             </label>
+          </div>
 
-            <div class="section-label" style="margin-top:6px;"><span>Cinema Framing &amp; Crop</span></div>
-            <div id="aspect-grid" class="chip-grid">
-              <button class="preset-chip active" type="button" data-aspect="original"><span>Original</span><span class="mono" style="font-size:10px;color:var(--text-muted)">SRC</span></button>
-              <button class="preset-chip" type="button" data-aspect="9:16"><span>9:16 Reels</span><span class="mono" style="font-size:10px;color:var(--text-muted)">TT</span></button>
-              <button class="preset-chip" type="button" data-aspect="16:9"><span>16:9 YouTube</span><span class="mono" style="font-size:10px;color:var(--text-muted)">HD</span></button>
-              <button class="preset-chip" type="button" data-aspect="2.39:1"><span>2.39:1 Cinema</span><span class="mono" style="font-size:10px;color:var(--text-muted)">BAR</span></button>
+          <!-- Tab 3: Social Templates, Megapixels & Format -->
+          <div id="tab-social" class="tab-pane hidden">
+            <div class="section-label">
+              <span>IG / FB / TikTok Templates</span>
+              <span id="mp-live-readout" class="mono accent-text">&mdash;</span>
             </div>
+            <div id="aspect-grid" class="chip-grid"></div>
+
+            <div class="form-row-compact">
+              <label for="select-frame-style">Social Border Frame</label>
+              <select id="select-frame-style" class="compact-select"></select>
+            </div>
+
+            <div class="form-row-compact">
+              <label for="select-mp-preset">Target Megapixels / Res</label>
+              <select id="select-mp-preset" class="compact-select"></select>
+            </div>
+
+            <div id="custom-dim-row" class="custom-dim-row hidden">
+              <div>
+                <label for="input-custom-w">Width (px)</label>
+                <input id="input-custom-w" class="compact-input" type="number" min="64" max="3840" step="2" value="1080">
+              </div>
+              <div>
+                <label for="input-custom-h">Height (px)</label>
+                <input id="input-custom-h" class="compact-input" type="number" min="64" max="3840" step="2" value="1920">
+              </div>
+            </div>
+
+            <div class="format-row-3">
+              <div>
+                <label for="select-video-format">Format</label>
+                <select id="select-video-format" class="compact-select">
+                  <option value="auto" selected>Auto Best</option>
+                  <option value="mp4">MP4 (IG/FB)</option>
+                  <option value="webm_vp9">WebM VP9</option>
+                  <option value="webm_vp8">WebM VP8</option>
+                </select>
+              </div>
+              <div>
+                <label for="select-export-fps">FPS</label>
+                <select id="select-export-fps" class="compact-select">
+                  <option value="24">24</option>
+                  <option value="30" selected>30</option>
+                  <option value="60">60 ★</option>
+                </select>
+              </div>
+              <div>
+                <label for="select-export-bitrate">Mbps</label>
+                <select id="select-export-bitrate" class="compact-select">
+                  <option value="4">4</option>
+                  <option value="8" selected>8</option>
+                  <option value="16">16 ★</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="btn-grab-frame" class="btn-ghost" type="button" style="width:100%;justify-content:center;margin-top:4px;">
+              Grab Current Frame Snapshot (.png)
+            </button>
           </div>
         </div>
 
@@ -310,6 +392,6 @@
   </div>
 
   <div id="toast-el" class="toast hidden" role="status"></div>
-  <script type="module" src="./js/app.js?v=1"></script>
+  <script type="module" src="./js/app.js?v=2"></script>
 </body>
 </html>

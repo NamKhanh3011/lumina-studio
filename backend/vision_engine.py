@@ -15,6 +15,358 @@ def _clamp(val: float, lo: float, hi: float) -> float:
     return float(max(lo, min(hi, val)))
 
 
+ASPECT_RATIOS: Dict[str, float] = {
+    "ig_post_4x5": 4.0 / 5.0,
+    "ig_square_1x1": 1.0,
+    "ig_reels_9x16": 9.0 / 16.0,
+    "9:16": 9.0 / 16.0,
+    "fb_post_191": 1200.0 / 630.0,
+    "fb_cover": 1640.0 / 624.0,
+    "yt_16x9": 16.0 / 9.0,
+    "16:9": 16.0 / 9.0,
+    "cinema_239": 2.39,
+    "2.39:1": 2.39,
+}
+
+
+def scan_ocr_zones(image_bytes: bytes) -> Dict[str, Any]:
+    """Detect high-detail / OCR text regions, sharpness score, and exact source MP."""
+    img_bgr = decode_image(image_bytes)
+    orig_h, orig_w = img_bgr.shape[:2]
+    megapixels = round((orig_w * orig_h) / 1_000_000.0, 2)
+
+    work = _resize_max_side(img_bgr, 960)
+    h, w = work.shape[:2]
+    gray = cv2.cvtColor(work, cv2.COLOR_BGR2GRAY)
+    avg_luma = int(round(float(np.mean(gray))))
+
+    lap = cv2.Laplacian(gray, cv2.CV_64F)
+    lap_var = float(lap.var())
+    sharpness_score = int(min(100, round(np.sqrt(max(lap_var, 0.0)) / 36.0 * 100.0)))
+
+    # Morphological gradient + horizontal close finds crisp text lines & high-detail zones
+    kernel_grad = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    grad = cv2.morphologyEx(gray, cv2.MORPH_GRADIENT, kernel_grad)
+    _, thresh = cv2.threshold(grad, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+    kernel_close = cv2.getStructuringElement(cv2.MORPH_RECT, (max(9, w // 48), max(3, h // 120)))
+    connected = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel_close)
+
+    contours, _ = cv2.findContours(connected, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    candidates = []
+    min_area = (w * h) * 0.0012
+    max_area = (w * h) * 0.45
+    for cnt in contours:
+        x, y, bw, bh = cv2.boundingRect(cnt)
+        area = bw * bh
+        if area < min_area or area > max_area:
+            continue
+        roi_lap = cv2.Laplacian(gray[y : y + bh, x : x + bw], cv2.CV_64F).var()
+        density = float(np.mean(thresh[y : y + bh, x : x + bw])) / 255.0
+        if density < 0.08:
+            continue
+        score = roi_lap * (0.4 + density)
+        candidates.append((score, x, y, bw, bh, roi_lap))
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    zones = []
+    for idx, (_, x, y, bw, bh, roi_lap) in enumerate(candidates[:12]):
+        z_sharp = int(min(100, round(np.sqrt(max(roi_lap, 0.0)) / 38.0 * 100.0)))
+        zones.append(
+            {
+                "x": round(x / float(w), 3),
+                "y": round(y / float(h), 3),
+                "w": round(bw / float(w), 3),
+                "h": round(bh / float(h), 3),
+                "sharpness": z_sharp,
+                "label": f"Z{idx + 1}",
+            }
+        )
+
+    return {
+        "ok": True,
+        "width": int(orig_w),
+        "height": int(orig_h),
+        "megapixels": megapixels,
+        "avg_luma": avg_luma,
+        "sharpness_score": sharpness_score,
+        "zones": zones,
+        "engine": "opencv",
+    }
+
+
+def apply_ocr_crisp(img_bgr: np.ndarray, strength: float = 0.0) -> np.ndarray:
+    """Multi-scale edge-preserving luminance sharpening & micro-contrast for text/detail."""
+    strength = _clamp(strength, 0.0, 1.0)
+    if strength <= 0.01:
+        return img_bgr
+    ycrcb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2YCrCb)
+    y_u8 = ycrcb[:, :, 0]
+    clahe = cv2.createCLAHE(clipLimit=1.4 + 1.8 * strength, tileGridSize=(8, 8))
+    y_cl = clahe.apply(y_u8).astype(np.float32)
+    y_f = y_u8.astype(np.float32)
+    y_mix = y_f * (1.0 - 0.35 * strength) + y_cl * (0.35 * strength)
+
+    fine_blur = cv2.GaussianBlur(y_mix, (0, 0), sigmaX=0.9)
+    med_blur = cv2.GaussianBlur(y_mix, (0, 0), sigmaX=2.1)
+    y_sharp = y_mix + (0.65 * strength) * (y_mix - fine_blur) + (0.45 * strength) * (y_mix - med_blur)
+    ycrcb[:, :, 0] = np.clip(y_sharp, 0, 255).astype(np.uint8)
+    return cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
+
+
+def _center_crop_aspect(img_bgr: np.ndarray, aspect_id: str) -> np.ndarray:
+    target = ASPECT_RATIOS.get(str(aspect_id or "").strip().lower())
+    if not target:
+        return img_bgr
+    h, w = img_bgr.shape[:2]
+    cur = w / float(max(1, h))
+    if abs(cur - target) < 0.015:
+        return img_bgr
+    if cur > target:
+        new_w = max(16, int(round(h * target)))
+        x0 = (w - new_w) // 2
+        return img_bgr[:, x0 : x0 + new_w]
+    new_h = max(16, int(round(w / target)))
+    y0 = (h - new_h) // 2
+    return img_bgr[y0 : y0 + new_h, :]
+
+
+def _make_even(v: float, min_val: int = 64, max_val: int = 6400) -> int:
+    iv = max(min_val, min(max_val, int(round(v))))
+    return iv if iv % 2 == 0 else max(min_val, iv - 1)
+
+
+def _resize_to_target(
+    img_bgr: np.ndarray,
+    target_mp: float = 0.0,
+    custom_w: int = 0,
+    custom_h: int = 0,
+    default_max_side: int = 1920,
+    hard_max_side: int = 2560,
+    max_mp: float = 4.0,
+    preserve_upscale: bool = False,
+) -> np.ndarray:
+    h, w = img_bgr.shape[:2]
+    ratio = w / float(max(1, h))
+    out_w, out_h = w, h
+
+    if custom_w >= 64 and custom_h >= 64:
+        out_w, out_h = float(custom_w), float(custom_h)
+    elif target_mp > 0.05:
+        mp = min(max_mp, max(0.1, float(target_mp)))
+        pixels = mp * 1_000_000.0
+        out_h = float(np.sqrt(pixels / ratio))
+        out_w = out_h * ratio
+    elif preserve_upscale:
+        if w >= h:
+            out_w = float(default_max_side)
+            out_h = h * (default_max_side / float(w))
+        else:
+            out_h = float(default_max_side)
+            out_w = w * (default_max_side / float(h))
+    else:
+        longest = max(w, h)
+        if longest > default_max_side:
+            s = default_max_side / float(longest)
+            out_w, out_h = w * s, h * s
+
+    if max(out_w, out_h) > hard_max_side:
+        s = hard_max_side / float(max(out_w, out_h))
+        out_w *= s
+        out_h *= s
+
+    tw = _make_even(out_w, 64, hard_max_side)
+    th = _make_even(out_h, 64, hard_max_side)
+    if tw == w and th == h:
+        return img_bgr
+    interp = cv2.INTER_AREA if (tw * th < w * h) else cv2.INTER_LANCZOS4
+    return cv2.resize(img_bgr, (tw, th), interpolation=interp)
+
+
+def _apply_social_frame(img_bgr: np.ndarray, frame_style: str) -> np.ndarray:
+    style = str(frame_style or "none").strip().lower()
+    if style == "ig_minimal":
+        p = max(10, int(round(min(img_bgr.shape[:2]) * 0.04)))
+        return cv2.copyMakeBorder(img_bgr, p, p, p, p, cv2.BORDER_CONSTANT, value=(250, 250, 250))
+    if style == "polaroid":
+        p = max(14, int(round(min(img_bgr.shape[:2]) * 0.045)))
+        pb = int(round(p * 3.1))
+        return cv2.copyMakeBorder(img_bgr, p, pb, p, p, cv2.BORDER_CONSTANT, value=(243, 247, 248))
+    if style == "cinema_bar":
+        p = max(16, int(round(img_bgr.shape[0] * 0.095)))
+        return cv2.copyMakeBorder(img_bgr, p, p, 0, 0, cv2.BORDER_CONSTANT, value=(8, 6, 5))
+    return img_bgr
+
+
+def _encode_image_format(img_bgr: np.ndarray, out_format: str = "jpg", quality: int = 95) -> Tuple[bytes, str, str]:
+    fmt = str(out_format or "jpg").strip().lower()
+    q = int(_clamp(float(quality), 70.0, 100.0))
+
+    if fmt == "png":
+        ok, buf = cv2.imencode(".png", img_bgr, [cv2.IMWRITE_PNG_COMPRESSION, 5])
+        if ok:
+            return buf.tobytes(), "image/png", "png"
+        pil = Image.fromarray(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB))
+        bio = io.BytesIO()
+        pil.save(bio, format="PNG")
+        return bio.getvalue(), "image/png", "png"
+
+    if fmt == "webp":
+        try:
+            ok, buf = cv2.imencode(".webp", img_bgr, [cv2.IMWRITE_WEBP_QUALITY, q])
+            if ok:
+                return buf.tobytes(), "image/webp", "webp"
+        except Exception:
+            pass
+        pil = Image.fromarray(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB))
+        bio = io.BytesIO()
+        pil.save(bio, format="WEBP", quality=q)
+        return bio.getvalue(), "image/webp", "webp"
+
+    ok, buf = cv2.imencode(".jpg", img_bgr, [cv2.IMWRITE_JPEG_QUALITY, q])
+    if not ok:
+        raise RuntimeError("Failed to encode JPEG")
+    return buf.tobytes(), "image/jpeg", "jpg"
+
+
+def _detect_primary_face(img_bgr: np.ndarray) -> Tuple[Tuple[int, int, int, int], bool]:
+    """Detect primary face box (x, y, w, h) with alt2 + centered ellipse fallback."""
+    h, w = img_bgr.shape[:2]
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+    min_sz = max(32, min(h, w) // 12)
+    for xml_name in ("haarcascade_frontalface_default.xml", "haarcascade_frontalface_alt2.xml"):
+        try:
+            cascade = cv2.CascadeClassifier(cv2.data.haarcascades + xml_name)
+            if cascade.empty():
+                continue
+            faces = cascade.detectMultiScale(gray, scaleFactor=1.08, minNeighbors=4, minSize=(min_sz, min_sz))
+            if len(faces) > 0:
+                best = max(faces, key=lambda b: int(b[2]) * int(b[3]))
+                return (int(best[0]), int(best[1]), int(best[2]), int(best[3])), True
+        except Exception:
+            continue
+    # Graceful portrait-center fallback for stylized or side-angle photos
+    fw = int(round(w * 0.44))
+    fh = int(round(h * 0.48))
+    fx = int(round((w - fw) * 0.5))
+    fy = int(round(h * 0.16))
+    return (fx, fy, fw, fh), False
+
+
+def _match_lab_color(src_bgr: np.ndarray, dst_bgr: np.ndarray, mask_u8: np.ndarray, strength: float) -> np.ndarray:
+    """Transfer lighting & skin-tone mean/std from AI target region to original face patch."""
+    strength = _clamp(strength, 0.0, 1.0)
+    if strength <= 0.01:
+        return src_bgr
+    src_lab = cv2.cvtColor(src_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    dst_lab = cv2.cvtColor(dst_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    valid = mask_u8 > 64
+    if not np.any(valid):
+        return src_bgr
+    out_lab = src_lab.copy()
+    for ch in range(3):
+        s_vals = src_lab[:, :, ch][valid]
+        d_vals = dst_lab[:, :, ch][valid]
+        s_mean, s_std = float(np.mean(s_vals)), max(float(np.std(s_vals)), 1e-4)
+        d_mean, d_std = float(np.mean(d_vals)), max(float(np.std(d_vals)), 1e-4)
+        gain = _clamp(d_std / s_std, 0.65, 1.55)
+        shifted = (src_lab[:, :, ch] - s_mean) * gain + d_mean
+        out_lab[:, :, ch] = src_lab[:, :, ch] * (1.0 - strength) + shifted * strength
+    return cv2.cvtColor(np.clip(out_lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+
+
+def restore_face_identity(
+    ai_bytes: bytes,
+    ref_bytes: bytes,
+    blend_strength: float = 0.92,
+    color_match: float = 0.85,
+    feather: float = 0.35,
+    scale: float = 1.0,
+    offset_x: float = 0.0,
+    offset_y: float = 0.0,
+) -> Dict[str, Any]:
+    """Composite original face pixels back onto an AI-edited image to eliminate face drift."""
+    ai_bgr = decode_image(ai_bytes)
+    ref_bgr = decode_image(ref_bytes)
+    ah_img, aw_img = ai_bgr.shape[:2]
+    rh_img, rw_img = ref_bgr.shape[:2]
+
+    (ax, ay, aw, ah), ai_det = _detect_primary_face(ai_bgr)
+    (rx, ry, rw, rh), ref_det = _detect_primary_face(ref_bgr)
+
+    blend_strength = _clamp(blend_strength, 0.0, 1.0)
+    color_match = _clamp(color_match, 0.0, 1.0)
+    feather = _clamp(feather, 0.05, 0.95)
+    scale = _clamp(scale, 0.75, 1.35)
+    offset_x = _clamp(offset_x, -0.25, 0.25)
+    offset_y = _clamp(offset_y, -0.25, 0.25)
+
+    # Expand box gently to cover eyebrows, jawline & chin naturally
+    pad_w = 0.14
+    pad_h = 0.18
+    def _crop_rect(cx, cy, cw, ch, iw, ih):
+        x0 = max(0, int(round(cx - cw * pad_w)))
+        y0 = max(0, int(round(cy - ch * pad_h)))
+        x1 = min(iw, int(round(cx + cw * (1.0 + pad_w))))
+        y1 = min(ih, int(round(cy + ch * (1.0 + pad_h))))
+        return x0, y0, max(16, x1 - x0), max(16, y1 - y0)
+
+    # Apply user fine scale/offset on target AI face region
+    acx = ax + aw * (0.5 + offset_x)
+    acy = ay + ah * (0.5 + offset_y)
+    target_w = aw * scale
+    target_h = ah * scale
+    tx0, ty0, tw, th = _crop_rect(acx - target_w * 0.5, acy - target_h * 0.5, target_w, target_h, aw_img, ah_img)
+    sx0, sy0, sw, sh = _crop_rect(rx, ry, rw, rh, rw_img, rh_img)
+
+    ai_patch = ai_bgr[ty0 : ty0 + th, tx0 : tx0 + tw]
+    ref_crop = ref_bgr[sy0 : sy0 + sh, sx0 : sx0 + sw]
+    ref_patch = cv2.resize(ref_crop, (tw, th), interpolation=cv2.INTER_LANCZOS4)
+
+    # Build smooth elliptical face mask
+    mask_u8 = np.zeros((th, tw), dtype=np.uint8)
+    center_e = (tw // 2, th // 2)
+    axes_e = (max(6, int(round(tw * 0.37))), max(6, int(round(th * 0.42))))
+    cv2.ellipse(mask_u8, center_e, axes_e, 0, 0, 360, 255, -1, lineType=cv2.LINE_AA)
+
+    # CIE LAB lighting/tone transfer so skin matches the AI-edited scene
+    matched_patch = _match_lab_color(ref_patch, ai_patch, mask_u8, color_match)
+
+    # Soft feathered alpha blend (preserves 100% original eye/nose/lip geometry!)
+    sigma = max(2.0, min(tw, th) * (0.04 + 0.14 * feather))
+    soft_mask = cv2.GaussianBlur(mask_u8.astype(np.float32) / 255.0, (0, 0), sigmaX=sigma)
+    alpha = np.clip(soft_mask * blend_strength, 0.0, 1.0)[..., None]
+    direct_blend = (matched_patch.astype(np.float32) * alpha + ai_patch.astype(np.float32) * (1.0 - alpha)).astype(np.uint8)
+
+    result = ai_bgr.copy()
+    # Mild Poisson seamlessClone mixed subtly with direct blend for invisible seams without color drift
+    try:
+        clone_mask = cv2.GaussianBlur(mask_u8, (0, 0), sigmaX=max(1.5, sigma * 0.45))
+        _, clone_mask = cv2.threshold(clone_mask, 40, 255, cv2.THRESH_BINARY)
+        cx_abs = int(np.clip(tx0 + tw // 2, 1, aw_img - 2))
+        cy_abs = int(np.clip(ty0 + th // 2, 1, ah_img - 2))
+        poisson = cv2.seamlessClone(matched_patch, ai_bgr, clone_mask, (cx_abs, cy_abs), cv2.NORMAL_CLONE)
+        poisson_patch = poisson[ty0 : ty0 + th, tx0 : tx0 + tw]
+        mixed_patch = (direct_blend.astype(np.float32) * 0.72 + poisson_patch.astype(np.float32) * 0.28).astype(np.uint8)
+        result[ty0 : ty0 + th, tx0 : tx0 + tw] = mixed_patch
+    except Exception:
+        result[ty0 : ty0 + th, tx0 : tx0 + tw] = direct_blend
+
+    ok, buf = cv2.imencode(".jpg", result, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    if not ok:
+        raise RuntimeError("Failed to encode face-restored JPEG")
+    b64 = base64.b64encode(buf.tobytes()).decode("ascii")
+    return {
+        "ok": True,
+        "width": int(aw_img),
+        "height": int(ah_img),
+        "ai_face_detected": bool(ai_det),
+        "ref_face_detected": bool(ref_det),
+        "ai_face_box": [int(ax), int(ay), int(aw), int(ah)],
+        "ref_face_box": [int(rx), int(ry), int(rw), int(rh)],
+        "restored_image": f"data:image/jpeg;base64,{b64}",
+    }
+
+
 def decode_image(image_bytes: bytes) -> np.ndarray:
     """Decode raw JPEG/PNG/WEBP image bytes to BGR uint8 ndarray."""
     if not image_bytes:
@@ -302,8 +654,16 @@ def process_free_enhance(
     warmth: float = 0.0,
     contrast: float = 0.15,
     clarity: float = 0.25,
-) -> Tuple[bytes, int, int]:
-    """Run free HD enhancement pipeline and encode clean watermark-free JPEG."""
+    ocr_crisp: float = 0.0,
+    aspect: str = "original",
+    target_mp: float = 0.0,
+    custom_w: int = 0,
+    custom_h: int = 0,
+    out_format: str = "jpg",
+    quality: int = 95,
+    frame_style: str = "none",
+) -> Tuple[bytes, int, int, str, str]:
+    """Run free HD enhancement pipeline and encode watermark-free JPEG/PNG/WebP."""
     img_bgr = decode_image(image_bytes)
     enhanced = apply_free_pipeline(
         img_bgr,
@@ -313,11 +673,22 @@ def process_free_enhance(
         contrast=contrast,
         clarity=clarity,
     )
+    enhanced = apply_ocr_crisp(enhanced, ocr_crisp)
+    enhanced = _center_crop_aspect(enhanced, aspect)
+    enhanced = _resize_to_target(
+        enhanced,
+        target_mp=target_mp,
+        custom_w=custom_w,
+        custom_h=custom_h,
+        default_max_side=1920,
+        hard_max_side=2560,
+        max_mp=4.0,
+        preserve_upscale=False,
+    )
+    enhanced = _apply_social_frame(enhanced, frame_style)
     h, w = enhanced.shape[:2]
-    ok, buf = cv2.imencode(".jpg", enhanced, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    if not ok:
-        raise RuntimeError("Failed to encode enhanced JPEG")
-    return buf.tobytes(), int(w), int(h)
+    data, ct, ext = _encode_image_format(enhanced, out_format=out_format, quality=quality)
+    return data, int(w), int(h), ct, ext
 
 
 def _apply_3d_relight(
@@ -476,13 +847,14 @@ def _apply_film_lut(rgb_f: np.ndarray, film_lut: str) -> np.ndarray:
     return rgb_f
 
 
-def process_vip_4k(image_bytes: bytes, params: Dict[str, Any]) -> Tuple[bytes, int, int]:
-    """Run full 3D Relight + f/1.4 Bokeh + Film LUT + 4K UHD upscale pipeline."""
+def process_vip_4k(image_bytes: bytes, params: Dict[str, Any]) -> Tuple[bytes, int, int, str, str]:
+    """Run full 3D Relight + f/1.4 Bokeh + Film LUT + OCR Crisp + Social Crop + up to 24MP Export."""
     shadow_lift = float(params.get("shadow_lift", 0.65))
     denoise = float(params.get("denoise", 0.50))
     warmth = float(params.get("warmth", 0.0))
     contrast = float(params.get("contrast", 0.15))
     clarity = float(params.get("clarity", 0.25))
+    ocr_crisp = float(params.get("ocr_crisp", 0.0))
 
     light_x = _clamp(float(params.get("light_x", 0.35)), 0.0, 1.0)
     light_y = _clamp(float(params.get("light_y", 0.30)), 0.0, 1.0)
@@ -494,6 +866,14 @@ def process_vip_4k(image_bytes: bytes, params: Dict[str, Any]) -> Tuple[bytes, i
     bokeh_blur = _clamp(float(params.get("bokeh_blur", 0.35)), 0.0, 1.0)
     focal_depth = _clamp(float(params.get("focal_depth", 0.78)), 0.0, 1.0)
     film_lut = str(params.get("film_lut", "none")).strip().lower()
+
+    aspect = str(params.get("aspect", "original")).strip().lower()
+    target_mp = float(params.get("target_mp", 0.0))
+    custom_w = int(params.get("custom_w", 0))
+    custom_h = int(params.get("custom_h", 0))
+    out_format = str(params.get("out_format", "jpg")).strip().lower()
+    quality = int(params.get("quality", 95))
+    frame_style = str(params.get("frame_style", "none")).strip().lower()
 
     # 1. Shadow rescue & colored denoising at working resolution (<= 1920px)
     img_bgr = decode_image(image_bytes)
@@ -535,16 +915,19 @@ def process_vip_4k(image_bytes: bytes, params: Dict[str, Any]) -> Tuple[bytes, i
     # 5. Film Stock LUT
     rgb_f = _apply_film_lut(rgb_f, film_lut=film_lut)
 
-    # 6. Upscale to 4K UHD (3840px long edge) via LANCZOS4 + crisp luminance unsharp mask
-    if w >= h:
-        out_w = 3840
-        out_h = max(1, int(round(h * (3840.0 / float(w)))))
-    else:
-        out_h = 3840
-        out_w = max(1, int(round(w * (3840.0 / float(h)))))
-
+    # 6. Crop social aspect, resize to exact target MP / custom WxH (default 3840px 4K UHD), OCR crisp & frame
     work_bgr = cv2.cvtColor(np.clip(rgb_f * 255.0, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
-    upscaled = cv2.resize(work_bgr, (out_w, out_h), interpolation=cv2.INTER_LANCZOS4)
+    work_bgr = _center_crop_aspect(work_bgr, aspect)
+    upscaled = _resize_to_target(
+        work_bgr,
+        target_mp=target_mp,
+        custom_w=custom_w,
+        custom_h=custom_h,
+        default_max_side=3840,
+        hard_max_side=6400,
+        max_mp=24.0,
+        preserve_upscale=True,
+    )
 
     # Luminance-only detail synthesis unsharp mask (prevents color fringing)
     ycrcb = cv2.cvtColor(upscaled, cv2.COLOR_BGR2YCrCb)
@@ -553,8 +936,9 @@ def process_vip_4k(image_bytes: bytes, params: Dict[str, Any]) -> Tuple[bytes, i
     y_sharp = y_ch + 0.42 * (y_ch - y_blur)
     ycrcb[:, :, 0] = np.clip(y_sharp, 0, 255).astype(np.uint8)
     final_bgr = cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
+    final_bgr = apply_ocr_crisp(final_bgr, ocr_crisp)
+    final_bgr = _apply_social_frame(final_bgr, frame_style)
 
-    ok, buf = cv2.imencode(".jpg", final_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    if not ok:
-        raise RuntimeError("Failed to encode 4K VIP JPEG")
-    return buf.tobytes(), int(out_w), int(out_h)
+    out_h, out_w = final_bgr.shape[:2]
+    data, ct, ext = _encode_image_format(final_bgr, out_format=out_format, quality=quality)
+    return data, int(out_w), int(out_h), ct, ext
