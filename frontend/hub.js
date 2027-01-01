@@ -1,3 +1,5 @@
+import { initI18n } from './shared/i18n.js?v=1';
+
 const TOKEN_KEY = 'lumina_studio_vip_token';
 const PENDING_EMAIL_KEY = 'lumina_studio_pending_vip_email';
 const LIFETIME_SECONDS = 3153600000;
@@ -171,4 +173,5 @@ if (window.matchMedia('(display-mode: standalone)').matches) {
   installBtn.classList.add('hidden');
 }
 
+initI18n();
 checkVipStatus();

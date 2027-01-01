@@ -54,6 +54,7 @@ def check_ui_and_routing() -> None:
     for p, needle in [("/", b"Lumina"), ("/photo/", b"Lumina3D"), ("/vocal/", b"VelvetMic"), ("/video/", b"CineGrade")]:
         st, hdr, body = http_get(p)
         assert st == 200 and needle in body, f"{p} failed ({st})"
+        assert b'id="lang-select"' in body, f"{p} missing #lang-select"
 
     for p, ct in [("/manifest.webmanifest", "manifest+json"), ("/sw.js", "javascript"), ("/icons/icon-192.png", "image/png")]:
         st, hdr, data = http_get(p)
@@ -77,6 +78,17 @@ def check_ui_and_routing() -> None:
         for jf in js_files:
             src = jf.read_text(encoding="utf-8")
             for spec, target in re.findall(r"import\s*\{([^}]+)\}\s*from\s*['\"]\./([^'\"?]+)(?:\?[^'\"]*)?['\"]", src):
+                if "/" in target:
+                    resolved = (jf.parent / target).resolve()
+                    assert resolved.is_file(), f"[{label}] {jf.name} missing relative import ./{target}"
+                    rel_src = resolved.read_text(encoding="utf-8")
+                    rel_exp = set(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)", rel_src))
+                    rel_exp.update(re.findall(r"\bexport\s+(?:const|let|var|class)\s+([A-Za-z0-9_]+)", rel_src))
+                    for item in spec.split(","):
+                        name = item.strip().split(" as ")[0].strip()
+                        if name:
+                            assert name in rel_exp, f"[{label}] {jf.name} missing export '{name}' in ./{target}"
+                    continue
                 assert target in exports_map, f"[{label}] {jf.name} missing import target {target}"
                 for item in spec.split(","):
                     name = item.strip().split(" as ")[0].strip()
@@ -94,7 +106,11 @@ def check_ui_and_routing() -> None:
                         assert name in shared_exp, f"[{label}] {jf.name} missing shared export '{name}' in {rel_path}"
     st_sp, _, sp_b = http_get("/shared/presets.js")
     assert st_sp == 200 and b"VIRAL_PRESETS" in sp_b and b"SOCIAL_TEMPLATES" in sp_b
-    print("      OK — Hub, Photo, Vocal, Video, shared presets, redirects, PWA, DOM IDs & ES6 imports all valid.")
+    st_i18n, _, i18n_b = http_get("/shared/i18n.js")
+    assert st_i18n == 200
+    for code in [b"en", b"de", b"fr", b"es", b"vi", b"ja", b"ko", b"zh", b"pt", b"it"]:
+        assert (b"code: '" + code + b"'") in i18n_b, f"Missing language code: {code}"
+    print("      OK — Hub, Photo, Vocal, Video, 10-language i18n, shared presets, redirects, PWA, DOM IDs & ES6 imports all valid.")
 
 
 def check_free_tiers() -> tuple[bytes, bytes]:

@@ -87,6 +87,19 @@ button { font-family: inherit; color: inherit; cursor: pointer; border: none; ba
 }
 .btn-pill:hover { border-color: rgba(255, 255, 255, 0.22); background: var(--surface-2); }
 
+.lang-select {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-select:hover { border-color: rgba(255, 255, 255, 0.24); }
+
 .btn-vip-badge {
   display: inline-flex;
   align-items: center;

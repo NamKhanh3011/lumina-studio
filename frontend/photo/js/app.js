@@ -17,6 +17,7 @@ import {
   drawSocialFrameOnCanvas,
   scanCanvasOcrZones,
 } from '../../shared/presets.js?v=1';
+import { initI18n } from '../../shared/i18n.js?v=1';
 
 const LIGHTING_RIGS = {
   golden_hour: {
@@ -263,6 +264,7 @@ class LuminaApp {
 
   async _boot() {
     this.checkout.verifyStoredPass();
+    initI18n();
     await this._loadSamples();
   }
 

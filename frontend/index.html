@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/favicon.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./hub.css?v=2">
+  <link rel="stylesheet" href="./hub.css?v=3">
 </head>
 <body>
   <div class="hub-shell">
@@ -33,6 +33,7 @@
       </div>
 
       <div class="hub-actions">
+        <select id="lang-select" class="lang-select" aria-label="Language"></select>
         <button id="hub-install-btn" class="btn-pill" type="button">Install App</button>
         <button id="hub-stats-btn" class="btn-pill" type="button">Stats</button>
         <button id="hub-vip-btn" class="btn-vip-badge" type="button">
@@ -226,6 +227,6 @@
   </div>
 
   <div id="hub-toast" class="hub-toast hidden" role="status"></div>
-  <script type="module" src="./hub.js?v=2"></script>
+  <script type="module" src="./hub.js?v=3"></script>
 </body>
 </html>

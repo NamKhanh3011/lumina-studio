@@ -1013,4 +1013,15 @@ input[type="range"].brass-range::-webkit-slider-thumb {
 }
 .custom-dim-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .format-row-3 { display: grid; grid-template-columns: 1.4fr 0.8fr 0.8fr; gap: 6px; }
+.lang-select {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
 
