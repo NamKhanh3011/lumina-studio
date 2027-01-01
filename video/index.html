@@ -9,8 +9,8 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=3">
-  <link rel="stylesheet" href="./css/cinema.css?v=3">
+  <link rel="stylesheet" href="./css/variables.css?v=4">
+  <link rel="stylesheet" href="./css/cinema.css?v=4">
 </head>
 <body>
   <div class="app-shell">
@@ -64,9 +64,9 @@
               <button class="seg-btn" type="button" data-mode="before">Original</button>
             </div>
             <div class="tool-toggle-group">
-              <button id="btn-ocr-scan" class="tool-toggle-btn" type="button">OCR Scan</button>
-              <button id="btn-pixel-loupe" class="tool-toggle-btn" type="button">Pixel Loupe</button>
-              <button id="btn-safe-grid" class="tool-toggle-btn" type="button">Safe Grid</button>
+              <button id="btn-magic-sharpen" class="tool-toggle-btn magic-sharpen" type="button">&#10022; HD Sharpen</button>
+              <button id="btn-magic-beauty" class="tool-toggle-btn magic-beauty" type="button">&#10047; Beauty &amp; Blush</button>
+              <button id="btn-magic-auto" class="tool-toggle-btn magic-auto" type="button">&#9733; Auto Cinema</button>
             </div>
           </div>
         </div>
@@ -83,13 +83,6 @@
           </div>
 
           <div id="spot-orb" class="spot-orb hidden" title="Drag 3D Cinema Spotlight">&#10022;</div>
-
-          <div id="ocr-overlay" class="ocr-overlay hidden" aria-hidden="true"></div>
-          <div id="safe-zone-overlay" class="safe-zone-overlay hidden" aria-hidden="true"></div>
-          <div id="pixel-loupe" class="pixel-loupe hidden" aria-hidden="true">
-            <canvas id="loupe-canvas" width="112" height="112"></canvas>
-            <div id="loupe-info" class="loupe-info">0,0 &bull; #000000</div>
-          </div>
 
           <div id="export-overlay" class="export-overlay hidden">
             <div class="export-card">
@@ -169,11 +162,14 @@
             <div id="viral-preset-grid" class="viral-preset-grid"></div>
 
             <div class="control-row" style="margin-top:4px;">
-              <div class="control-head"><label for="sl-ocr-crisp">OCR Ultra-Crisp Deblur</label><output id="out-ocr-crisp">15%</output></div>
-              <input id="sl-ocr-crisp" type="range" min="0" max="1" step="0.01" value="0.15">
+              <div class="control-head"><label for="sl-beauty">Beauty &amp; Rosy Glow</label><output id="out-beauty">0%</output></div>
+              <input id="sl-beauty" type="range" min="0" max="1" step="0.01" value="0.00">
             </div>
 
-            <div id="ocr-metrics-bar" class="ocr-metrics-bar">Click OCR Scan to measure frame sharpness &amp; detail zones.</div>
+            <div class="control-row" style="margin-top:4px;">
+              <div class="control-head"><label for="sl-ocr-crisp">HD Detail Sharpen</label><output id="out-ocr-crisp">15%</output></div>
+              <input id="sl-ocr-crisp" type="range" min="0" max="1" step="0.01" value="0.15">
+            </div>
           </div>
 
           <!-- Tab 1: Free Clean Grade -->
@@ -393,6 +389,6 @@
   </div>
 
   <div id="toast-el" class="toast hidden" role="status"></div>
-  <script type="module" src="./js/app.js?v=3"></script>
+  <script type="module" src="./js/app.js?v=4"></script>
 </body>
 </html>

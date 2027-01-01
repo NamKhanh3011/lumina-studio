@@ -65,6 +65,10 @@ export const TRANSLATIONS = {
     'Click OCR Scan to measure frame sharpness & detail zones.': 'Klicke OCR-Scan für Frame-Schärfe & Detailzonen.',
     'Demo Takes (1-Click)': 'Demo-Takes (1-Klick)', 'Import Audio / Video': 'Audio / Video importieren',
     'Live Mic': 'Live-Mikro', 'Drop vocal take or click to browse': 'Gesangsaufnahme hier ablegen oder wählen',
+    '✦ HD Sharpen': '✦ HD-Schärfe', '✿ Beauty & Blush': '✿ Beauty & Rouge', '✎ Magic Eraser': '✎ Radierer',
+    '❖ Outfit Studio': '❖ Outfit-Studio', '★ Auto Cinema': '★ Auto-Kino', '↶ Undo': '↶ Zurück',
+    'Apply Beauty': 'Beauty anwenden', 'Erase Object': 'Objekt löschen', 'Apply Outfit': 'Outfit anwenden',
+    'Clear Mask': 'Maske leeren', 'Beauty & Rosy Glow': 'Beauty & Rosiger Glow', 'HD Detail Sharpen': 'HD-Detailschärfe',
     'Refresh Telemetry': 'Daten aktualisieren', 'Close': 'Schließen',
   },
   fr: {
@@ -112,6 +116,10 @@ export const TRANSLATIONS = {
     'Click OCR Scan to measure frame sharpness & detail zones.': 'Cliquez Scan OCR pour analyser la netteté.',
     'Demo Takes (1-Click)': 'Prises démo (1 clic)', 'Import Audio / Video': 'Importer Audio / Vidéo',
     'Live Mic': 'Micro live', 'Drop vocal take or click to browse': 'Déposez une prise vocale ou parcourez',
+    '✦ HD Sharpen': '✦ Netteté HD', '✿ Beauty & Blush': '✿ Beauté & Blush', '✎ Magic Eraser': '✎ Gomme Magique',
+    '❖ Outfit Studio': '❖ Studio Tenue', '★ Auto Cinema': '★ Ciné Auto', '↶ Undo': '↶ Annuler',
+    'Apply Beauty': 'Appliquer Beauté', 'Erase Object': 'Effacer l’objet', 'Apply Outfit': 'Appliquer Tenue',
+    'Clear Mask': 'Effacer masque', 'Beauty & Rosy Glow': 'Beauté & Éclat rosé', 'HD Detail Sharpen': 'Netteté HD',
     'Refresh Telemetry': 'Actualiser', 'Close': 'Fermer',
   },
   es: {
@@ -184,6 +192,10 @@ export const TRANSLATIONS = {
     'Click OCR Scan to measure frame sharpness & detail zones.': 'Bấm Quét OCR để đo độ nét khung hình.',
     'Demo Takes (1-Click)': 'Bản thu mẫu (1 chạm)', 'Import Audio / Video': 'Tải Audio / Video',
     'Live Mic': 'Thu trực tiếp', 'Drop vocal take or click to browse': 'Thả file thu âm hoặc bấm để chọn',
+    '✦ HD Sharpen': '✦ Tăng nét HD', '✿ Beauty & Blush': '✿ Làm đẹp & Má hồng', '✎ Magic Eraser': '✎ Xóa vật thể',
+    '❖ Outfit Studio': '❖ Đổi trang phục', '★ Auto Cinema': '★ Tự động điện ảnh', '↶ Undo': '↶ Hoàn tác',
+    'Apply Beauty': 'Áp dụng làm đẹp', 'Erase Object': 'Xóa vật thể', 'Apply Outfit': 'Đổi trang phục',
+    'Clear Mask': 'Xóa nét vẽ', 'Beauty & Rosy Glow': 'Làm đẹp & Má hồng', 'HD Detail Sharpen': 'Tăng độ sắc nét HD',
     'Refresh Telemetry': 'Làm mới số liệu', 'Close': 'Đóng',
   },
   ja: {
