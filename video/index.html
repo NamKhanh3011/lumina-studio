@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#090A0D">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=9">
-  <link rel="stylesheet" href="./css/cinema.css?v=9">
+  <link rel="stylesheet" href="./css/variables.css?v=10">
+  <link rel="stylesheet" href="./css/cinema.css?v=10">
 </head>
 <body>
   <div id="app-shell" class="app-shell">
@@ -107,7 +107,6 @@
               <button class="seg-btn" type="button" data-mode="before">Original</button>
             </div>
             <button id="btn-hold-compare" class="tool-toggle-btn" type="button">Hold B/A</button>
-            <button id="btn-safe-zone" class="tool-toggle-btn" type="button" title="Toggle 9:16 Safe Zone">Safe</button>
             <div class="tool-toggle-group">
               <button id="btn-magic-sharpen" class="tool-toggle-btn" type="button">&#10022; HD Sharpen</button>
               <button id="btn-magic-beauty" class="tool-toggle-btn" type="button">&#10047; Beauty &amp; Blush</button>
@@ -119,7 +118,6 @@
         <div id="viewport" class="viewport">
           <canvas id="video-canvas" width="960" height="540"></canvas>
           <canvas id="mask-canvas" width="960" height="540" class="mask-canvas hidden"></canvas>
-          <div id="safe-zone-overlay" class="safe-zone-overlay hidden"><span>9:16 SAFE ZONE</span></div>
           <div id="guide-v" class="align-guide-v hidden" aria-hidden="true"></div>
           <div id="guide-h" class="align-guide-h hidden" aria-hidden="true"></div>
           <div id="stage-selection-box" class="stage-selection-box hidden" aria-label="Transform selection box">
@@ -541,6 +539,6 @@
   </div>
 
   <div id="toast-el" class="toast hidden" role="status"></div>
-  <script type="module" src="./js/app.js?v=9"></script>
+  <script type="module" src="./js/app.js?v=10"></script>
 </body>
 </html>

@@ -28,10 +28,18 @@ export class StageInteractor {
     this.guideHEl = opts.guideHEl;
     this.store = opts.store;
     this.isMasking = opts.isMasking || (() => false);
+    this.isPlaying = opts.isPlaying || (() => false);
     this.onDeselect = opts.onDeselect || (() => {});
+    this.active = false;
     this.drag = null;
 
     this._bindEvents();
+  }
+
+  hide() {
+    this.active = false;
+    this.boxEl?.classList.add('hidden');
+    this._hideGuides();
   }
 
   _getEditableClip() {
@@ -70,7 +78,7 @@ export class StageInteractor {
 
   sync() {
     const clip = this._getEditableClip();
-    if (!clip || this.isMasking() || !this.boxEl) {
+    if (!this.active || this.isPlaying() || !clip || this.isMasking() || !this.boxEl) {
       this.boxEl?.classList.add('hidden');
       this._hideGuides();
       return;
@@ -188,12 +196,28 @@ export class StageInteractor {
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
 
-    // Click empty viewport area to deselect clip -> Project Settings
+    // Click directly on canvas to reveal transform handles intentionally
+    this.canvasEl?.addEventListener('pointerdown', () => {
+      if (this.isMasking() || this.isPlaying()) return;
+      if (this._getEditableClip()) {
+        this.active = true;
+        this.sync();
+      }
+    });
+
+    // Click empty viewport area to hide handles and deselect clip -> Project Settings
     this.viewportEl.addEventListener('pointerdown', (e) => {
       if (this.isMasking()) return;
       if (e.target === this.viewportEl) {
+        this.hide();
         this.store.selectClip(null);
         this.onDeselect();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.active) {
+        this.hide();
       }
     });
   }
