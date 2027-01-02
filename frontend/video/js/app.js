@@ -288,12 +288,14 @@ function togglePlay() {
   isPlaying = !isPlaying;
   btnPlay.innerHTML = isPlaying ? '&#10074;&#10074; Pause' : '&#9654; Play';
   if (isPlaying) {
+    stageInteractor.hide();
     if (store.project.ui.playhead >= store.getTotalDuration() - 0.05) store.setPlayhead(0);
     audioMixer.schedulePlayback(store.project, store.project.ui.playhead);
   } else {
     pauseAllVideos();
     audioMixer.stopAllScheduled();
   }
+  updateCompareUI();
 }
 
 async function toggleVoiceoverRecording() {
@@ -408,6 +410,7 @@ const stageInteractor = new StageInteractor({
   guideHEl: document.getElementById('guide-h'),
   store,
   isMasking: () => maskTool.enabled,
+  isPlaying: () => isPlaying,
   onDeselect: () => syncInspectorUI(),
 });
 window.addEventListener('resize', () => stageInteractor.sync());
@@ -472,6 +475,7 @@ function switchInspectorTab(tabId) {
   for (const id of ['clip', 'color', 'beauty', 'ai', 'audio', 'export']) {
     document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tabId);
   }
+  updateCompareUI();
 }
 
 document.querySelectorAll('#dock-tabs .dock-tab').forEach((tab) => {
@@ -621,7 +625,8 @@ function updateCompareUI() {
   tagBeforeEl.classList.toggle('hidden', eff !== 'split');
   tagAfterEl.classList.toggle('hidden', eff !== 'split');
   const clip = getSelectedVideoClip();
-  const showOrb = clip && (clip.color?.spotlight || 0) > 0.02 && eff !== 'before' && !maskTool.enabled;
+  const isColorTab = document.querySelector('#dock-tabs .dock-tab.active')?.dataset.tab === 'color';
+  const showOrb = isColorTab && !isPlaying && clip && (clip.color?.spotlight || 0) > 0.02 && eff !== 'before' && !maskTool.enabled;
   spotOrbEl.classList.toggle('hidden', !showOrb);
   if (showOrb) {
     spotOrbEl.style.left = `${((clip.color?.spotX ?? 0.5) * 100).toFixed(1)}%`;
@@ -1008,10 +1013,6 @@ document.getElementById('top-aspect-select').addEventListener('change', (e) => {
 document.getElementById('btn-hotkeys').addEventListener('click', () => contextMenus.toggleHotkeysModal(true));
 document.getElementById('close-hotkeys').addEventListener('click', () => contextMenus.toggleHotkeysModal(false));
 document.getElementById('btn-open-export').addEventListener('click', () => switchInspectorTab('export'));
-document.getElementById('btn-safe-zone').addEventListener('click', (e) => {
-  document.getElementById('safe-zone-overlay').classList.toggle('hidden');
-  e.currentTarget.classList.toggle('active');
-});
 document.getElementById('btn-fullscreen').addEventListener('click', () => {
   if (!document.fullscreenElement) viewportEl.requestFullscreen?.().catch(() => {});
   else document.exitFullscreen?.().catch(() => {});
@@ -1392,17 +1393,6 @@ async function loadFlagshipDemoProject() {
       stylePatch: { fontSize: 38, showBg: true, yOffset: 0.30 },
     }), false);
   }
-  store.addClip('text_overlay', createStickerClip({
-    shape: 'box',
-    content: '★ 4K PRO',
-    name: 'Pro Badge',
-    color: '#4F7CFF',
-    startTime: 0.5,
-    duration: 15.0,
-    scale: 0.72,
-    posX: 0.34,
-    posY: -0.36,
-  }), false);
 
   // 2 Real Audio Tracks: A1 BGM (Lo-Fi Velvet Drift chained across 16s with fades) + A2 SFX hits on transitions
   try {
