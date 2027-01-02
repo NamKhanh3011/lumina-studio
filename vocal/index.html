@@ -7,8 +7,12 @@
   <meta name="description" content="Turn raw phone vocals into studio live sessions. Free clean WAV with zero watermark, or $1.99 Lifetime Studio VIP 24-bit mastering." />
   <link rel="manifest" href="../manifest.webmanifest" />
   <link rel="icon" type="image/png" href="../icons/favicon.png" />
-  <link rel="stylesheet" href="./css/variables.css?v=6" />
-  <link rel="stylesheet" href="./css/studio.css?v=6" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/variables.css?v=7" />
+  <link rel="stylesheet" href="../shared/typography.css?v=1" />
+  <link rel="stylesheet" href="./css/studio.css?v=7" />
 </head>
 <body>
   <div class="app-shell">
@@ -203,7 +207,7 @@
       <div class="abc-section">
         <div class="abc-head">
           <span class="rack-label">Monitor Switch &middot; Zero-Latency Live A/B/C</span>
-          <span class="tabular" style="font-size:10.5px;">Keys [1] [2] [3] &middot; [Space] Play/Pause</span>
+          <span class="type-body">Keys [1] [2] [3] &middot; [Space] Play/Pause</span>
         </div>
         <div class="abc-switch" role="radiogroup" aria-label="Listening mode">
           <button type="button" class="abc-btn" data-mode="raw" role="radio" aria-checked="false">
@@ -359,7 +363,7 @@
 
         <div class="panel-footer-row">
           <span>Active in mode 3 (VIP Preview &amp; Master)</span>
-          <span id="activePresetLabel" class="tabular" style="color:var(--amber-bright);">studio_u87</span>
+          <span id="activePresetLabel" class="type-badge" style="color:var(--amber-bright);">studio_u87</span>
         </div>
       </div>
     </section>
@@ -387,7 +391,7 @@
         </div>
         <div class="export-footnote">
           <span>Server-rendered mono 16-bit master</span>
-          <span class="tabular">/api/denoise</span>
+          <span class="type-badge">/api/denoise</span>
         </div>
       </article>
 
@@ -417,7 +421,7 @@
         </div>
         <div class="export-footnote">
           <span>Unlimited studio masters for 24 full hours &bull; Zero subscription</span>
-          <span class="tabular">/api/vip-master</span>
+          <span class="type-badge">/api/vip-master</span>
         </div>
       </article>
     </section>
@@ -508,7 +512,7 @@
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span id="statsUpdatedAt" class="tabular" style="font-size:11px;color:var(--text-muted);">Not yet loaded</span>
+          <span id="statsUpdatedAt" class="type-body">Not yet loaded</span>
           <button id="refreshStatsBtn" type="button" class="btn-ghost">Refresh Stats</button>
         </div>
       </div>

@@ -12,8 +12,12 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=10">
-  <link rel="stylesheet" href="./css/darkroom.css?v=10">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/variables.css?v=11">
+  <link rel="stylesheet" href="../shared/typography.css?v=1">
+  <link rel="stylesheet" href="./css/darkroom.css?v=11">
 </head>
 <body>
   <div class="app-shell">
@@ -311,7 +315,7 @@
 
             <div class="sub-label" style="margin-top:8px;">
               <span>12 Viral Internet Presets</span>
-              <span class="mono">1-Click</span>
+              <span class="type-badge">1-Click</span>
             </div>
             <div id="viral-preset-grid" class="viral-preset-grid" role="group" aria-label="Trending viral color presets"></div>
           </section>
@@ -356,12 +360,12 @@
 
             <div class="sub-label" style="margin-top:12px;">
               <span>Megapixel Precision</span>
-              <span id="mp-live-readout" class="mono accent-text">&mdash;</span>
+              <span id="mp-live-readout" class="type-mono-num accent-text">&mdash;</span>
             </div>
 
             <div class="sub-label" style="margin-top:10px;">
               <span>IG / FB / TikTok Templates</span>
-              <a href="../?tab=collage" class="mono accent-text" style="text-decoration:none;">Multi-Photo IG &rarr;</a>
+              <a href="../?tab=collage" class="type-badge accent-text" style="text-decoration:none;">Multi-Photo IG &rarr;</a>
             </div>
             <div id="social-template-grid" class="social-template-grid" role="group" aria-label="Social media aspect templates"></div>
 
@@ -396,7 +400,7 @@
                 </select>
               </div>
               <div>
-                <label class="form-label" for="slider-export-quality">Quality <span id="val-export-quality" class="mono">95%</span></label>
+                <label class="form-label" for="slider-export-quality">Quality <span id="val-export-quality" class="type-mono-num">95%</span></label>
                 <input id="slider-export-quality" class="optical-slider" type="range" min="70" max="100" step="1" value="95">
               </div>
             </div>
@@ -415,7 +419,7 @@
 
               <div class="sub-label">
                 <span>Lighting Rigs</span>
-                <span id="active-rig-name" class="mono">Golden Hour</span>
+                <span id="active-rig-name" class="type-badge">Golden Hour</span>
               </div>
               <div id="rig-grid" class="rig-grid" role="group" aria-label="3D lighting rigs">
                 <button class="rig-chip active" type="button" data-rig="golden_hour">
@@ -468,7 +472,7 @@
             <div class="mobile-pane-block" data-mobile-pane="lens">
               <div class="sub-label">
                 <span>Optical DSLR Lens Bokeh</span>
-                <span class="mono">50mm Summilux</span>
+                <span class="type-badge">50mm Summilux</span>
               </div>
 
               <div class="slider-row">
@@ -489,7 +493,7 @@
 
               <div class="sub-label">
                 <span>Cinema Film Stock</span>
-                <span class="mono">3D LUT</span>
+                <span class="type-badge">3D LUT</span>
               </div>
               <div id="film-grid" class="film-grid" role="group" aria-label="Cinema film stock">
                 <button class="film-chip active" type="button" data-lut="none">

@@ -26,15 +26,15 @@
   --trk-fx-border: #EC4899;
 
   /* Text & Status */
-  --text: #F4F6FA;
-  --text-secondary: #98A0B2;
-  --text-muted: #646B7D;
+  --text: #F3F4F6;
+  --text-secondary: #B4BAC5;
+  --text-muted: #7C8494;
   --emerald: #10B981;
   --emerald-bright: #34D399;
   --amber: #F59E0B;
   --danger: #EF4444;
 
-  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --sans: "Be Vietnam Pro", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Resizable Layout Vars */
