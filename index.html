@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/favicon.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./hub.css?v=4">
+  <link rel="stylesheet" href="./hub.css?v=5">
 </head>
 <body>
   <div class="meitu-shell">
@@ -176,36 +176,65 @@
         <div id="discover-grid" class="discover-grid"></div>
       </section>
 
-      <!-- ── TAB 3: COLLAGE & PICSTRIP (Interactive Multi-Photo Canvas Maker) ── -->
+      <!-- ── TAB 3: COLLAGE & PICSTRIP (Multi-Photo Instagram Scale Template Studio) ── -->
       <section id="view-collage" class="tab-view hidden">
         <div class="collage-head">
           <div id="collage-mode-tabs" class="collage-mode-tabs">
             <button class="mode-tab active" type="button" data-mode="templates">Templates</button>
             <button class="mode-tab" type="button" data-mode="picstrip">PicStrip</button>
           </div>
+          <span id="collage-dim-badge" class="collage-dim-badge">1080&times;1350 &bull; IG 4:5</span>
           <button id="btn-collage-save" class="save-white-pill" type="button">Save Collage</button>
         </div>
 
         <div id="collage-ratio-row" class="ratio-pill-row">
-          <button class="ratio-pill active" type="button" data-ratio="4:5">4:5</button>
+          <button class="ratio-pill active" type="button" data-ratio="4:5">4:5 IG</button>
           <button class="ratio-pill" type="button" data-ratio="3:4">3:4</button>
           <button class="ratio-pill" type="button" data-ratio="1:1">1:1</button>
           <button class="ratio-pill" type="button" data-ratio="4:3">4:3</button>
+          <button class="ratio-pill" type="button" data-ratio="2:3">2:3</button>
           <button class="ratio-pill" type="button" data-ratio="9:16">9:16</button>
         </div>
 
         <div class="collage-stage">
-          <canvas id="collage-canvas" width="900" height="1125"></canvas>
+          <canvas id="collage-canvas" width="1080" height="1350" title="Tap any photo cell to replace it"></canvas>
+          <span class="collage-tap-hint">Tap any cell to replace photo</span>
+        </div>
+
+        <div id="collage-photo-tray" class="photo-tray" aria-label="Loaded photos in template"></div>
+        <input id="collage-slot-input" type="file" accept="image/*" class="hidden">
+
+        <div class="collage-controls">
+          <button id="btn-collage-upload" class="btn-outline-pill" type="button">+ Add Photos (2&ndash;9)</button>
+          <input id="collage-file-input" type="file" accept="image/*" multiple class="hidden">
+          <button id="btn-collage-shuffle" class="btn-outline-pill" type="button">Shuffle</button>
+
+          <select id="select-collage-filter" class="collage-select" aria-label="Unified Instagram look filter">
+            <option value="none">Look: Original</option>
+            <option value="fuji_chrome">Fuji Classic Chrome</option>
+            <option value="portra_400">Kodak Portra 400</option>
+            <option value="kdrama_glow">K-Drama Soft Glow</option>
+            <option value="xiaohongshu">Xiaohongshu Clean</option>
+            <option value="old_money">Old Money Paris</option>
+            <option value="teal_orange">Teal &amp; Orange</option>
+            <option value="dark_moody">Dark Moody Film</option>
+            <option value="vintage_90s">Vintage 90s Cam</option>
+          </select>
+
+          <select id="select-collage-format" class="collage-select" aria-label="Export format">
+            <option value="jpg" selected>JPEG (.jpg IG)</option>
+            <option value="png">PNG (.png)</option>
+            <option value="webp">WebP (.webp)</option>
+          </select>
         </div>
 
         <div class="collage-controls">
-          <button id="btn-collage-upload" class="btn-outline-pill" type="button">+ Add Photos</button>
-          <input id="collage-file-input" type="file" accept="image/*" multiple class="hidden">
-          <label class="mini-range">Gap <input id="sl-collage-gap" type="range" min="0" max="36" value="14"></label>
-          <label class="mini-range">Radius <input id="sl-collage-radius" type="range" min="0" max="40" value="14"></label>
+          <label class="mini-range">Margin <input id="sl-collage-pad" type="range" min="0" max="64" value="18"></label>
+          <label class="mini-range">Gap <input id="sl-collage-gap" type="range" min="0" max="36" value="12"></label>
+          <label class="mini-range">Radius <input id="sl-collage-radius" type="range" min="0" max="40" value="10"></label>
           <div id="collage-bg-group" class="bg-swatches" role="group" aria-label="Collage background color">
             <button class="bg-dot active" type="button" data-bg="#000000" style="background:#000000" title="OLED Black"></button>
-            <button class="bg-dot" type="button" data-bg="#f5f5f5" style="background:#f5f5f5" title="Studio White"></button>
+            <button class="bg-dot" type="button" data-bg="#f7f7f7" style="background:#f7f7f7" title="IG White"></button>
             <button class="bg-dot" type="button" data-bg="#f3eee6" style="background:#f3eee6" title="Editorial Cream"></button>
             <button class="bg-dot" type="button" data-bg="#4f0e14" style="background:#4f0e14" title="Signature Burgundy"></button>
           </div>
@@ -312,6 +341,6 @@
   </div>
 
   <div id="hub-toast" class="hub-toast hidden" role="status"></div>
-  <script type="module" src="./hub.js?v=4"></script>
+  <script type="module" src="./hub.js?v=5"></script>
 </body>
 </html>
