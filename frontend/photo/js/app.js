@@ -263,7 +263,63 @@ class LuminaApp {
   async _boot() {
     this.checkout.verifyStoredPass();
     initI18n();
+    const params = new URLSearchParams(window.location.search);
+    this._urlPresetId = params.get('preset') || '';
+    this._urlTool = params.get('tool') || '';
     await this._loadSamples();
+    this._applyUrlDeepLinks();
+  }
+
+  _applyUrlDeepLinks() {
+    const presetId = this._urlPresetId;
+    const tool = this._urlTool;
+    if (presetId) {
+      const preset = VIRAL_PRESETS.find((p) => p.id === presetId);
+      if (preset) {
+        Object.assign(this.state, preset.photo);
+        const rig = LIGHTING_RIGS[this.state.rig_id];
+        if (rig) {
+          this.state.light_color = rig.color;
+          this.state.light_x = rig.x;
+          this.state.light_y = rig.y;
+          this.state.light_z = rig.z;
+        }
+        this._syncAllControlsToState();
+        this.overlay.setOrbAppearance(this.state.light_color, this.state.rig_id === 'neon_cyber');
+        this.overlay.setOrbPos(this.state.light_x, this.state.light_y, false);
+        this.engine.updateParams({
+          ...this.state,
+          clarity: Math.min(2.0, this.state.clarity + this.state.ocr_crisp * 1.15),
+        });
+        document.querySelectorAll('#viral-preset-grid .viral-chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.presetId === preset.id);
+        });
+        showToast(`Applied "${preset.name}" look!`, 'vip');
+      }
+    }
+    if (tool === 'beauty') {
+      document.getElementById('btn-magic-beauty')?.click();
+    } else if (tool === 'erase') {
+      document.getElementById('btn-magic-erase')?.click();
+    } else if (tool === 'outfit') {
+      document.getElementById('btn-magic-outfit')?.click();
+    } else if (tool === 'sharpen') {
+      document.getElementById('btn-magic-sharpen')?.click();
+    } else if (tool === 'face' || tool === 'social') {
+      const dock = document.querySelector('.control-dock');
+      if (dock) dock.setAttribute('data-active-tab', 'social');
+      document.querySelectorAll('#mobile-dock-tabs .dock-tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.dockTab === 'social');
+      });
+    } else if (tool === 'relight') {
+      this._setViewMode('orb');
+    } else if (tool === 'bokeh') {
+      const dock = document.querySelector('.control-dock');
+      if (dock) dock.setAttribute('data-active-tab', 'lens');
+      document.querySelectorAll('#mobile-dock-tabs .dock-tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.dockTab === 'lens');
+      });
+    }
   }
 
   _setStatus(text, mode = 'ready') {

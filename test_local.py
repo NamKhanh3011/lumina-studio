@@ -55,6 +55,9 @@ def check_ui_and_routing() -> None:
         st, hdr, body = http_get(p)
         assert st == 200 and needle in body, f"{p} failed ({st})"
         assert b'id="lang-select"' in body, f"{p} missing #lang-select"
+        if p == "/":
+            for hid in [b"view-home", b"view-discover", b"view-collage", b"view-me", b"collage-canvas", b"discover-grid", b"btn-collage-save"]:
+                assert hid in body, f"Hub / missing {hid}"
         if p == "/photo/":
             for mid in [b"btn-magic-sharpen", b"btn-magic-beauty", b"btn-magic-erase", b"btn-magic-outfit"]:
                 assert mid in body, f"/photo/ missing {mid}"

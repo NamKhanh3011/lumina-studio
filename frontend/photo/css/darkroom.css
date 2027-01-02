@@ -1938,6 +1938,7 @@ input[type='range'].optical-slider.vip::-moz-range-thumb {
   font-weight: 600;
   cursor: pointer;
 }
+.header-divider, .value-prop { display: none; }
 
 /* Creator Magic Studio: Brush Canvas & Floating Bars */
 .tool-toggle-btn.magic-sharpen.active { background: rgba(34, 211, 238, 0.18); color: #67e8f9; border-color: rgba(34, 211, 238, 0.6); }
