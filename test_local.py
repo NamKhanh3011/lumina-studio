@@ -47,11 +47,11 @@ def http_post(path: str, data: bytes, headers: dict[str, str] | None = None) -> 
 
 def check_ui_and_routing() -> None:
     print("[1/4] Checking Hub, /photo/, /vocal/, /video/, redirects, PWA & ES6/DOM integrity...")
-    for path, expected_loc in [("/photo", "/photo/"), ("/vocal", "/vocal/"), ("/video", "/video/")]:
+    for path, expected_loc in [("/photo", "/photo/"), ("/vocal", "/vocal/"), ("/video", "/video/"), ("/ai-video", "/ai-video/")]:
         st, hdr, _ = http_get(path, follow_redirects=False)
         assert st == 301 and hdr.get("location") == expected_loc, f"{path} -> {st} {hdr}"
 
-    for p, needle in [("/", b"Lumina"), ("/photo/", b"Lumina3D"), ("/vocal/", b"VelvetMic"), ("/video/", b"CineGrade")]:
+    for p, needle in [("/", b"Lumina"), ("/photo/", b"Lumina3D"), ("/vocal/", b"VelvetMic"), ("/video/", b"CineGrade"), ("/ai-video/", b"Talking Photo")]:
         st, hdr, body = http_get(p)
         assert st == 200 and needle in body, f"{p} failed ({st})"
         assert b'id="lang-select"' in body, f"{p} missing #lang-select"
@@ -74,7 +74,7 @@ def check_ui_and_routing() -> None:
         assert st == 200 and ct in hdr.get("content-type", "") and len(data) > 200
 
     # Validate DOM IDs & ES6 imports across all 4 UIs
-    for label, sub in [("Hub", FRONTEND), ("Photo", FRONTEND / "photo"), ("Vocal", FRONTEND / "vocal"), ("Video", FRONTEND / "video")]:
+    for label, sub in [("Hub", FRONTEND), ("Photo", FRONTEND / "photo"), ("Vocal", FRONTEND / "vocal"), ("Video", FRONTEND / "video"), ("AIVideo", FRONTEND / "ai-video")]:
         html = (sub / "index.html").read_text(encoding="utf-8")
         html_ids = set(re.findall(r'\bid=["\']([^"\']+)["\']', html))
         js_dir = sub / "js" if (sub / "js").is_dir() else sub
@@ -327,6 +327,90 @@ def check_pro_video_ai_and_ffmpeg(jpg: bytes, vip_token: str) -> None:
     print(f"      OK — SmartSelect ({sp_d['area_pct']}%), Tracked Inpaint MP4 ({len(mp4_in)//1024}KB), Cutout MP4 ({len(mp4_co)//1024}KB), ExtractAudio & FFmpeg HD/VIP MP4 OK!")
 
 
+def check_integrated_suite_pipeline(jpg: bytes, wav: bytes) -> None:
+    print("[4/4+] Checking Shared Asset Store, Photo AI (BG/Upscale/Outpaint), Audio Pro (Silence/Pitch/Duck/Analyze) & 3 AI Video Jobs...")
+    b64_jpg = base64.b64encode(jpg).decode("ascii")
+    b64_wav = base64.b64encode(wav).decode("ascii")
+
+    # 1. Shared Media Asset Store (Image + Audio)
+    st_si, _, si_b = http_post(
+        "/api/assets",
+        json.dumps({"name": "test-portrait.jpg", "kind": "image", "mime_type": "image/jpeg", "source_module": "photo", "data_b64": b64_jpg}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_si == 201, f"Save image asset failed: {st_si} {si_b[:200]}"
+    img_asset = json.loads(si_b)["asset"]
+    img_id = img_asset["id"]
+    assert img_asset["metadata"]["width"] > 0 and img_asset["thumb_url"]
+    st_th, _, th_b = http_get(f"/api/assets/{img_id}/thumb")
+    assert st_th == 200 and th_b[:8] == b"\x89PNG\r\n\x1a\n"
+
+    st_sa, _, sa_b = http_post(
+        "/api/assets",
+        json.dumps({"name": "test-voice.wav", "kind": "audio", "mime_type": "audio/wav", "source_module": "vocal", "data_b64": b64_wav}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_sa == 201, f"Save audio asset failed: {st_sa}"
+    aud_asset = json.loads(sa_b)["asset"]
+    aud_id = aud_asset["id"]
+    assert aud_asset["metadata"]["duration_sec"] > 0 and len(aud_asset["metadata"]["peaks"]) > 10
+    st_r, _, _ = http_get(f"/api/assets/{aud_id}/file", headers={"Range": "bytes=0-1023"})
+    assert st_r == 206
+
+    # 2. Photo Studio Pro AI (Remove BG, Upscale 2x, Outpaint 9:16)
+    st_bg, _, bg_b = http_post("/api/photo/remove-bg", json.dumps({"image": b64_jpg, "bg_mode": "transparent"}).encode("utf-8"), {"Content-Type": "application/json"})
+    assert st_bg == 200 and json.loads(bg_b)["result_image"].startswith("data:image/png;base64,")
+    st_up, _, up_b = http_post("/api/photo/upscale", json.dumps({"image": b64_jpg, "scale": 2}).encode("utf-8"), {"Content-Type": "application/json"})
+    assert st_up == 200 and json.loads(up_b)["width"] >= 600
+    st_op, _, op_b = http_post("/api/photo/outpaint", json.dumps({"image": b64_jpg, "target_aspect": "9:16"}).encode("utf-8"), {"Content-Type": "application/json"})
+    op_d = json.loads(op_b)
+    assert st_op == 200 and op_d["height"] > op_d["width"], f"Expected vertical 9:16 outpaint, got {op_d['width']}x{op_d['height']}"
+
+    # 3. Audio Studio Pro (Silence Detect, Process MP3+Pitch+EQ+AutoDuck, Beat/Caption Analyze)
+    st_sd, _, sd_b = http_post("/api/audio/silence-detect", json.dumps({"audio_b64": b64_wav, "threshold_db": -35, "min_silence_ms": 300}).encode("utf-8"), {"Content-Type": "application/json"})
+    assert st_sd == 200 and json.loads(sd_b)["ok"] is True
+    st_pr, hdr_pr, mp3_b = http_post(
+        "/api/audio/process",
+        json.dumps({"asset_id": aud_id, "bgm_asset_id": aud_id, "denoise": 0.5, "pitch_semitones": 2, "speed": 1.05, "bass_db": 2, "auto_duck": True, "format": "mp3"}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_pr == 200 and "audio/mpeg" in hdr_pr.get("content-type", "") and len(mp3_b) > 4000
+    st_an, _, an_b = http_post("/api/audio/analyze", json.dumps({"asset_id": aud_id, "script_text": "Welcome to Lumina Studio AI Video"}).encode("utf-8"), {"Content-Type": "application/json"})
+    an_d = json.loads(an_b)
+    assert st_an == 200 and an_d["bpm"] > 0 and len(an_d["captions"]) >= 1
+
+    # 4. All 3 AI Video Generator Jobs -> Real MP4 + Asset Store + Timeline Handoff
+    def wait_job(endpoint: str, payload: dict) -> dict:
+        st_j, _, jb = http_post(endpoint, json.dumps(payload).encode("utf-8"), {"Content-Type": "application/json"})
+        assert st_j == 202, f"{endpoint} failed: {st_j} {jb[:200]}"
+        jid = json.loads(jb)["job_id"]
+        for _ in range(120):
+            time.sleep(0.5)
+            _, _, poll_b = http_get(f"/api/jobs/{jid}")
+            pd = json.loads(poll_b)
+            if pd["status"] in ("done", "error"):
+                assert pd["status"] == "done", f"{endpoint} job error: {pd}"
+                return pd
+        raise AssertionError(f"{endpoint} timed out")
+
+    j_talk = wait_job("/api/jobs/ai-video/talking-photo", {"image_asset_id": img_id, "audio_asset_id": aud_id, "aspect": "9:16"})
+    assert j_talk["result"]["timeline_handoff"]["video_asset_id"]
+    j_i2v = wait_job("/api/jobs/ai-video/image-to-video", {"start_image_asset_id": img_id, "audio_asset_id": aud_id, "camera_motion": "orbit", "aspect": "16:9"})
+    assert j_i2v["result"]["timeline_handoff"]["video_asset_id"]
+    j_story = wait_job("/api/jobs/ai-video/auto-story", {"image_asset_ids": [img_id, img_id], "audio_asset_id": aud_id, "mode": "captions", "script_text": "Hello Lumina Studio AI Video", "aspect": "9:16"})
+    assert len(j_story["result"]["timeline_handoff"]["captions"]) >= 1
+
+    # Verify generated MP4 asset readable via Asset Store with Range 206
+    story_vid_id = j_story["result"]["result_asset_id"]
+    st_sv, _, sv_bytes = http_get(f"/api/assets/{story_vid_id}/file")
+    assert st_sv == 200 and b"ftyp" in sv_bytes[:32]
+
+    # Cleanup synthetic test assets
+    for clean_id in [img_id, aud_id, j_talk["result"]["result_asset_id"], j_i2v["result"]["result_asset_id"], story_vid_id]:
+        http_post(f"/api/assets/{clean_id}/delete", b"{}", {"Content-Type": "application/json"})
+    print(f"      OK — Asset Store CRUD + Photo AI (BG/2x/9:16) + Audio Pro (MP3/Duck/BPM={an_d['bpm']}) + TalkingPhoto/I2V/AutoStory MP4 ({len(sv_bytes)//1024}KB) OK!")
+
+
 def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
     print("[3/4] Checking 402 paywall on ALL 3 tools & single shared $1.99 Lifetime VIP unlock...")
     st_b, _, sb_raw = http_get("/api/stats")
@@ -407,6 +491,7 @@ def main() -> int:
         jpg, wav = check_free_tiers()
         tok = check_shared_lifetime_vip(jpg, wav)
         check_pro_video_ai_and_ffmpeg(jpg, tok)
+        check_integrated_suite_pipeline(jpg, wav)
     except Exception as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         return 1

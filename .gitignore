@@ -5,6 +5,7 @@ __pycache__/
 data/*.db
 data/*.db-*
 data/jobs/
+data/assets/
 *.log
 .DS_Store
 Thumbs.db

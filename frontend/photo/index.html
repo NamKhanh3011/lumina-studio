@@ -36,6 +36,7 @@
           <a href="../" class="suite-link">Hub</a>
           <a href="../photo/" class="suite-link active">Photo 3D</a>
           <a href="../vocal/" class="suite-link">Vocal AI</a>
+          <a href="../ai-video/" class="suite-link">AI Video</a>
           <a href="../video/" class="suite-link">Video</a>
         </nav>
         <div class="header-divider" aria-hidden="true"></div>
@@ -118,6 +119,7 @@
         <button id="btn-magic-beauty" class="tool-toggle-btn magic-beauty" type="button" title="Portrait Skin Smooth, Rosy Cheek Blush &amp; Lip Tint">&#10047; Beauty &amp; Blush</button>
         <button id="btn-magic-erase" class="tool-toggle-btn magic-erase" type="button" title="Brush over unwanted objects to erase seamlessly">&#9998; Magic Eraser</button>
         <button id="btn-magic-outfit" class="tool-toggle-btn magic-outfit" type="button" title="Restyle clothing &amp; fabric finish (face protected)">&#10070; Outfit Studio</button>
+        <button id="btn-toggle-pro-dock" class="tool-toggle-btn pro-tools-btn" type="button" title="Crop, Layers, BG Remove, Upscale, Outpaint &amp; Send to AI Video">&#9733; Pro &amp; AI Video</button>
         <button id="btn-magic-undo" class="tool-toggle-btn undo-btn hidden" type="button" title="Undo last magic edit">&#8630; Undo</button>
       </div>
     </div>
@@ -156,6 +158,7 @@
 
           <!-- Interactive Magic Eraser & Outfit Brush Canvas -->
           <canvas id="brush-canvas" class="brush-canvas hidden" aria-label="Paint mask on photo"></canvas>
+          <div id="pro-layer-preview-overlay" class="pro-layer-preview-overlay" aria-hidden="true"></div>
         </div>
 
         <!-- Floating Magic Studio Bars (Compact, Zero Viewport Clutter) -->
@@ -654,9 +657,82 @@
     </div>
   </div>
 
+  <!-- Photo Studio Pro Companion Dock (Crop, Layers, AI BG/Upscale/Outpaint & Asset Store Handoff) -->
+  <aside id="photo-pro-dock" class="pro-float-dock" aria-label="Photo Studio Pro Tools">
+    <div class="pro-dock-head">
+      <strong>Photo Pro &amp; AI Video Pipeline</strong>
+      <button id="btn-close-pro-dock" type="button" class="pro-close-btn">&times;</button>
+    </div>
+    <div class="pro-dock-body">
+      <div class="pro-sec-label">Crop, Rotate &amp; Zoom</div>
+      <div class="pro-row">
+        <select id="pro-crop-select" class="pro-input">
+          <option value="original">Ratio: Original</option>
+          <option value="9:16">9:16 TikTok/Reels</option>
+          <option value="16:9">16:9 YouTube</option>
+          <option value="1:1">1:1 Square</option>
+          <option value="4:5">4:5 IG Portrait</option>
+        </select>
+        <button id="btn-pro-rot-l" type="button" class="pro-btn">&#8634;</button>
+        <button id="btn-pro-rot-r" type="button" class="pro-btn">&#8635;</button>
+        <button id="btn-pro-flip-h" type="button" class="pro-btn">&#8596;</button>
+        <button id="btn-pro-flip-v" type="button" class="pro-btn">&#8597;</button>
+      </div>
+      <label class="pro-slider-row">Straighten <input id="sl-pro-straighten" type="range" min="-25" max="25" step="1" value="0"><span id="out-pro-straighten">0&deg;</span></label>
+      <label class="pro-slider-row">Zoom <input id="sl-pro-zoom" type="range" min="0.5" max="2.5" step="0.05" value="1"><span id="out-pro-zoom">100%</span></label>
+      <button id="btn-pro-reset-tf" type="button" class="pro-btn full">Reset Transform</button>
+
+      <div class="pro-sec-label">AI BG, Upscale &amp; Outpaint 9:16</div>
+      <div class="pro-row">
+        <select id="pro-bg-mode" class="pro-input">
+          <option value="transparent">Transparent PNG</option>
+          <option value="blur">Blur Backdrop</option>
+          <option value="gradient">Ruby Gradient</option>
+          <option value="solid">Solid Color</option>
+        </select>
+        <input id="pro-bg-color" type="color" value="#0e0b16" class="pro-color">
+        <button id="btn-pro-remove-bg" type="button" class="pro-btn accent">Remove BG</button>
+      </div>
+      <div class="pro-row-3">
+        <button id="btn-pro-upscale-2x" type="button" class="pro-btn">Upscale 2&times;</button>
+        <button id="btn-pro-upscale-4x" type="button" class="pro-btn">Upscale 4&times;</button>
+        <button id="btn-pro-outpaint-916" type="button" class="pro-btn accent">Expand 9:16</button>
+      </div>
+      <img id="pro-ai-result-img" class="pro-ai-result hidden" alt="AI processed preview">
+
+      <div class="pro-sec-label">Text &amp; Watermark Layers</div>
+      <div class="pro-row">
+        <input id="pro-layer-text" type="text" class="pro-input" placeholder="Overlay text..." value="Lumina Studio">
+        <input id="pro-layer-color" type="color" value="#ffffff" class="pro-color">
+      </div>
+      <div class="pro-row">
+        <label class="pro-slider-row" style="flex:1">Size <input id="pro-layer-size" type="range" min="20" max="110" value="52"></label>
+        <label class="pro-slider-row" style="flex:1">Y% <input id="pro-layer-y" type="range" min="10" max="92" value="82"></label>
+      </div>
+      <div class="pro-row-2">
+        <button id="btn-pro-add-text" type="button" class="pro-btn">+ Add Text</button>
+        <button id="btn-pro-add-watermark" type="button" class="pro-btn">+ Watermark</button>
+      </div>
+      <div id="pro-layer-list" class="pro-layer-list"></div>
+
+      <div class="pro-sec-label">Shared Asset Library &rarr; AI Video</div>
+      <div class="pro-row">
+        <select id="pro-save-fmt" class="pro-input" style="max-width:95px">
+          <option value="png">PNG</option>
+          <option value="jpg">JPG</option>
+          <option value="webp">WebP</option>
+        </select>
+        <button id="btn-pro-save-asset" type="button" class="pro-btn" style="flex:1">Save to Kho</button>
+      </div>
+      <button id="btn-pro-send-ai" type="button" class="pro-btn ruby full">Save &amp; Send to AI Video &rarr;</button>
+      <div id="pro-photo-status" class="pro-status">Ready &bull; Linked to Shared Media Asset Store</div>
+    </div>
+  </aside>
+
   <!-- Toast Stack -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script type="module" src="./js/app.js?v=10"></script>
+  <script type="module" src="./js/photo-pro-tools.js?v=1"></script>
 </body>
 </html>

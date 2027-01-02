@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>AI Video Generator — Talking Photo, I2V &amp; Auto Story | Lumina Studio</title>
+  <meta name="description" content="Turn Photo Studio images and Voice Studio audio directly into AI Talking Photos, Image-to-Video clips, and Beat-Sync Auto Stories with captions. Open straight in Timeline Editor.">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/png" href="../icons/favicon.png">
+  <link rel="stylesheet" href="./css/ai-video.css?v=1">
+</head>
+<body>
+  <div class="aiv-shell">
+    <header class="aiv-header">
+      <div class="header-left">
+        <div class="brand">
+          <div class="brand-mark">&#10022;</div>
+          <div class="brand-name">Lumina<span>AI Video</span></div>
+        </div>
+        <nav class="suite-switcher" aria-label="Switch studio tool">
+          <a href="../" class="suite-link">Hub</a>
+          <a href="../photo/" class="suite-link">Photo 3D</a>
+          <a href="../vocal/" class="suite-link">Vocal AI</a>
+          <a href="../ai-video/" class="suite-link active">AI Video</a>
+          <a href="../video/" class="suite-link">Video</a>
+        </nav>
+      </div>
+      <div class="header-right">
+        <select id="lang-select" class="lang-select" aria-label="Language"></select>
+        <span id="provider-status-pill" class="provider-pill">Engine: Loading&hellip;</span>
+        <label class="btn-upload">+ Upload Media<input id="asset-upload-input" type="file" accept="image/*,audio/*,video/*" multiple hidden></label>
+      </div>
+    </header>
+
+    <main class="aiv-grid">
+      <!-- Left: Shared Media Asset Library -->
+      <aside class="asset-sidebar">
+        <div class="sidebar-head">
+          <strong>Shared Asset Library</strong>
+          <button id="btn-refresh-assets" type="button" class="btn-mini">Refresh</button>
+        </div>
+        <div class="asset-filter-tabs">
+          <button class="filter-tab active" type="button" data-filter="">All</button>
+          <button class="filter-tab" type="button" data-filter="image">Images</button>
+          <button class="filter-tab" type="button" data-filter="audio">Audio</button>
+          <button class="filter-tab" type="button" data-filter="video">Videos</button>
+        </div>
+        <div id="asset-list" class="asset-list">
+          <div class="empty-hint">Loading Shared Media Asset Store&hellip;</div>
+        </div>
+      </aside>
+
+      <!-- Center: 3-Mode AI Video Generator -->
+      <section class="gen-stage">
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-tab active" type="button" data-mode="talking">1. Talking Photo (Lip-Sync)</button>
+          <button class="mode-tab" type="button" data-mode="i2v">2. Image-to-Video + Audio</button>
+          <button class="mode-tab" type="button" data-mode="story">3. Auto Story / Beat-Sync</button>
+        </div>
+
+        <!-- Mode 1: Talking Photo -->
+        <div id="pane-talking" class="gen-pane">
+          <h2>AI Talking Photo / Lip-Sync</h2>
+          <p class="pane-sub">Select 1 portrait image from Photo Studio + 1 voice track from Audio Studio.</p>
+
+          <div class="slot-grid-2">
+            <div class="asset-slot">
+              <span class="slot-lbl">Portrait Image</span>
+              <div id="slot-talk-img" class="slot-box">Click an Image on the left</div>
+            </div>
+            <div class="asset-slot">
+              <span class="slot-lbl">Voice Audio</span>
+              <div id="slot-talk-aud" class="slot-box">Click an Audio on the left</div>
+            </div>
+          </div>
+
+          <div class="ctrl-grid-3">
+            <label>Aspect Ratio
+              <select id="talk-aspect" class="aiv-input">
+                <option value="9:16">9:16 TikTok / Reels</option>
+                <option value="16:9">16:9 YouTube</option>
+                <option value="1:1">1:1 Square</option>
+                <option value="4:5">4:5 IG Post</option>
+              </select>
+            </label>
+            <label>Expression Scale
+              <input id="talk-expr" type="range" min="0.4" max="1.6" step="0.1" value="1.0">
+            </label>
+            <label>Head Motion
+              <input id="talk-head" type="range" min="0" max="1.5" step="0.1" value="0.7">
+            </label>
+          </div>
+
+          <button id="btn-gen-talking" type="button" class="btn-generate">Generate Talking Photo Video</button>
+        </div>
+
+        <!-- Mode 2: Image-to-Video + Audio Sync -->
+        <div id="pane-i2v" class="gen-pane hidden">
+          <h2>Image-to-Video + Audio Sync</h2>
+          <p class="pane-sub">Animate 1 start frame (optional end frame) matched smoothly to your audio duration.</p>
+
+          <div class="slot-grid-3">
+            <div class="asset-slot">
+              <span class="slot-lbl">Start Frame</span>
+              <div id="slot-i2v-start" class="slot-box">Pick Start Image</div>
+            </div>
+            <div class="asset-slot">
+              <span class="slot-lbl">End Frame (Optional)</span>
+              <div id="slot-i2v-end" class="slot-box">Optional End Image</div>
+            </div>
+            <div class="asset-slot">
+              <span class="slot-lbl">Audio Track (Optional)</span>
+              <div id="slot-i2v-aud" class="slot-box">Pick Audio</div>
+            </div>
+          </div>
+
+          <label class="full-lbl">Motion Prompt
+            <input id="i2v-prompt" type="text" class="aiv-input" placeholder="Smooth cinematic camera glide with soft rim light...">
+          </label>
+
+          <div class="chip-row" id="i2v-motion-chips">
+            <button type="button" class="motion-chip active" data-motion="zoom_in">Zoom In</button>
+            <button type="button" class="motion-chip" data-motion="zoom_out">Zoom Out</button>
+            <button type="button" class="motion-chip" data-motion="pan_left">Pan Left</button>
+            <button type="button" class="motion-chip" data-motion="pan_right">Pan Right</button>
+            <button type="button" class="motion-chip" data-motion="orbit">Orbit</button>
+            <button type="button" class="motion-chip" data-motion="cinematic_slowmo">Cinematic Slow-mo</button>
+          </div>
+
+          <div class="ctrl-grid-2">
+            <label>Aspect Ratio
+              <select id="i2v-aspect" class="aiv-input">
+                <option value="9:16">9:16 TikTok / Reels</option>
+                <option value="16:9">16:9 YouTube</option>
+                <option value="1:1">1:1 Square</option>
+              </select>
+            </label>
+            <label>Duration (if no audio)
+              <input id="i2v-dur" type="number" class="aiv-input" min="2" max="20" value="5">
+            </label>
+          </div>
+
+          <button id="btn-gen-i2v" type="button" class="btn-generate">Generate Image-to-Video</button>
+        </div>
+
+        <!-- Mode 3: Auto Story / Beat-Sync + Captions -->
+        <div id="pane-story" class="gen-pane hidden">
+          <h2>Auto Story / Beat-Sync + Auto Captions</h2>
+          <p class="pane-sub">Pick multiple images + 1 audio track. Automatically detects beats or speech phrases &amp; burns CapCut captions.</p>
+
+          <div class="slot-grid-2">
+            <div class="asset-slot">
+              <span class="slot-lbl">Ordered Story Images (<span id="story-img-count">0</span>)</span>
+              <div id="slot-story-imgs" class="slot-box multi">Click images on the left to add scenes</div>
+              <button id="btn-clear-story-imgs" type="button" class="btn-mini" style="margin-top:4px;">Clear Scenes</button>
+            </div>
+            <div class="asset-slot">
+              <span class="slot-lbl">Voice / Music Audio</span>
+              <div id="slot-story-aud" class="slot-box">Pick Audio</div>
+            </div>
+          </div>
+
+          <div class="ctrl-grid-3">
+            <label>Sync Mode
+              <select id="story-mode" class="aiv-input">
+                <option value="beat">Beat-Sync (Music)</option>
+                <option value="captions">Auto Captions (Voice)</option>
+              </select>
+            </label>
+            <label>Transition
+              <select id="story-transition" class="aiv-input">
+                <option value="crossfade">Crossfade</option>
+                <option value="wipe">Cinema Wipe</option>
+                <option value="none">Hard Cut</option>
+              </select>
+            </label>
+            <label>Aspect Ratio
+              <select id="story-aspect" class="aiv-input">
+                <option value="9:16">9:16 TikTok / Reels</option>
+                <option value="16:9">16:9 YouTube</option>
+                <option value="1:1">1:1 Square</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="full-lbl">Optional Caption Script (synced to audio phrases)
+            <textarea id="story-script" class="aiv-input" rows="2" placeholder="Paste voice script for exact CapCut captions..."></textarea>
+          </label>
+          <div class="ctrl-grid-2">
+            <label>Caption Style
+              <select id="story-cap-style" class="aiv-input">
+                <option value="capcut_ruby">Ruby Pill (CapCut)</option>
+                <option value="clean_white">Clean Dark Pill</option>
+              </select>
+            </label>
+            <label class="chk-inline"><input id="chk-story-burn" type="checkbox" checked> Burn captions onto video</label>
+          </div>
+
+          <button id="btn-gen-story" type="button" class="btn-generate">Generate Auto Story Video</button>
+        </div>
+      </section>
+
+      <!-- Right: Async Job Queue & Timeline Handoff -->
+      <aside class="jobs-sidebar">
+        <div class="sidebar-head">
+          <strong>AI Video Job Queue</strong>
+          <span class="mono-dim">Async</span>
+        </div>
+        <div id="jobs-list" class="jobs-list">
+          <div class="empty-hint">Submit a Talking Photo, I2V, or Auto Story job to track live progress and preview here.</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast-el" class="toast hidden" role="status"></div>
+  <script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>

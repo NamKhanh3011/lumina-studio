@@ -7,7 +7,7 @@ import os
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from backend import billing_db, photo_samples, video_samples, vocal_samples
+from backend import asset_store, billing_db, photo_samples, video_samples, vocal_samples
 from backend.api_handler import ApiHandler
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -34,6 +34,7 @@ def main() -> None:
     args = parser.parse_args()
 
     billing_db.init_db()
+    asset_store.init_db()
     p_samples = photo_samples.generate_samples(force=False)
     v_samples = vocal_samples.ensure_samples(force=False)
     vid_samples = video_samples.ensure_samples(force=False)
@@ -48,6 +49,7 @@ def main() -> None:
     print(f"  Photo 3D     : {url}/photo/  ({len(p_samples)} samples)")
     print(f"  Vocal Studio : {url}/vocal/  ({len(v_samples)} samples)")
     print(f"  Video Cinema : {url}/video/  ({len(vid_samples)} samples)")
+    print(f"  AI Video Gen : {url}/ai-video/  (Talking Photo • I2V • Auto Story)")
     print("  VIP Plan     : $1.99 Lifetime All-Access (Photo 4K + Vocal 24-Bit + Video 4K)")
     print("=" * 66, flush=True)
 

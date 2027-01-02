@@ -14,7 +14,21 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import ai_adapters, billing_db, dsp_engine, job_manager, photo_samples, video_exporter, video_samples, vision_engine, vocal_samples
+from . import (
+    ai_adapters,
+    asset_store,
+    audio_pro_engine,
+    billing_db,
+    dsp_engine,
+    job_manager,
+    photo_ai_ops,
+    photo_samples,
+    video_exporter,
+    video_gen_adapters,
+    video_samples,
+    vision_engine,
+    vocal_samples,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = (PROJECT_ROOT / "frontend").resolve()
@@ -142,7 +156,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         # Clean trailing-slash redirects so relative ./ assets resolve cleanly
-        if route in ("/photo", "/vocal", "/video"):
+        if route in ("/photo", "/vocal", "/video", "/ai-video"):
             target = route + "/" + (f"?{parsed.query}" if parsed.query else "")
             self.send_response(301)
             self._set_cors()
@@ -157,16 +171,47 @@ class ApiHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "app": "Lumina Studio",
-                    "studio_version": "2.0-pro",
-                    "modules": ["photo", "vocal", "video"],
+                    "studio_version": "3.0-suite",
+                    "modules": ["photo", "vocal", "video", "ai-video"],
                     "port": self.server_port,
                     "vip_plan": "lifetime",
                     "vip_price_usd": 1.99,
                     "ffmpeg_available": video_exporter.ffmpeg_available(),
                     "ai_providers": ai_adapters.get_ai_provider_status(),
+                    "video_gen_providers": video_gen_adapters.get_video_gen_providers(),
                     "live_payments": bool(os.environ.get("CHECKOUT_URL_1USD", "").strip()),
                 },
             )
+            return
+
+        if route == "/api/assets":
+            kind = _parse_str(qs, "kind", "")
+            self._send_json(200, {"ok": True, "assets": asset_store.list_assets(kind=kind or None)})
+            return
+
+        if route.startswith("/api/assets/"):
+            rest = unquote(route[len("/api/assets/") :]).strip("/")
+            parts = rest.split("/")
+            aid = parts[0]
+            if len(parts) == 2 and parts[1] == "file":
+                fp = asset_store.get_asset_file_path(aid)
+                if fp is None:
+                    self._send_json(404, {"error": "asset_not_found"})
+                    return
+                self._serve_file_with_range(fp, cache_ctrl="public, max-age=3600")
+                return
+            if len(parts) == 2 and parts[1] == "thumb":
+                tp = asset_store.get_asset_thumb_path(aid)
+                if tp is None:
+                    self._send_json(404, {"error": "thumb_not_found"})
+                    return
+                self._serve_file_with_range(tp, cache_ctrl="public, max-age=3600")
+                return
+            item = asset_store.get_asset(aid)
+            if item is None:
+                self._send_json(404, {"error": "asset_not_found"})
+                return
+            self._send_json(200, {"ok": True, "asset": item})
             return
 
         if route.startswith("/api/jobs/assets/"):
@@ -228,6 +273,16 @@ class ApiHandler(BaseHTTPRequestHandler):
             return
 
         self._serve_static(route)
+
+    def do_DELETE(self) -> None:
+        parsed = urlparse(self.path)
+        route = parsed.path
+        if route.startswith("/api/assets/"):
+            aid = unquote(route[len("/api/assets/") :]).strip("/")
+            ok = asset_store.delete_asset(aid)
+            self._send_json(200 if ok else 404, {"ok": ok, "id": aid})
+            return
+        self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
@@ -507,6 +562,259 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "Content-Disposition": 'attachment; filename="lumina-studio-vip-24bit.wav"',
                     },
                 )
+                return
+
+            # --- Shared Media Asset Store ---
+            if route == "/api/assets":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload"})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                data_bytes = self._decode_b64(payload.get("data_b64"))
+                if not data_bytes:
+                    self._send_json(400, {"error": "missing_data_b64"})
+                    return
+                saved = asset_store.save_asset(
+                    data_bytes=data_bytes,
+                    name=str(payload.get("name") or "asset"),
+                    kind=str(payload.get("kind") or "image"),
+                    mime_type=str(payload.get("mime_type") or "application/octet-stream"),
+                    source_module=str(payload.get("source_module") or "upload"),
+                    metadata=payload.get("metadata") if isinstance(payload.get("metadata"), dict) else None,
+                )
+                self._send_json(201, {"ok": True, "asset": saved})
+                return
+
+            if route.startswith("/api/assets/") and route.endswith("/delete"):
+                aid = unquote(route[len("/api/assets/") : -len("/delete")]).strip("/")
+                ok = asset_store.delete_asset(aid)
+                self._send_json(200 if ok else 404, {"ok": ok, "id": aid})
+                return
+
+            # --- Photo Studio Pro AI Endpoints ---
+            if route == "/api/photo/remove-bg":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                img_b = self._decode_b64(payload.get("image"))
+                bg_b = self._decode_b64(payload.get("bg_image")) or None
+                if not img_b:
+                    self._send_json(400, {"error": "missing_image"})
+                    return
+                res = photo_ai_ops.remove_or_replace_bg(
+                    img_b,
+                    bg_mode=str(payload.get("bg_mode", "transparent")),
+                    bg_color=str(payload.get("bg_color", "#0e0b16")),
+                    bg_image_bytes=bg_b,
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/photo/upscale":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                img_b = self._decode_b64(payload.get("image"))
+                if not img_b:
+                    self._send_json(400, {"error": "missing_image"})
+                    return
+                res = photo_ai_ops.upscale_image(img_b, scale=int(payload.get("scale", 2)))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/photo/outpaint":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                img_b = self._decode_b64(payload.get("image"))
+                if not img_b:
+                    self._send_json(400, {"error": "missing_image"})
+                    return
+                res = photo_ai_ops.outpaint_image(img_b, target_aspect=str(payload.get("target_aspect", "9:16")))
+                self._send_json(200, res)
+                return
+
+            # --- Audio & Voice Studio Pro Endpoints ---
+            if route == "/api/audio/silence-detect":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                ctype = (self.headers.get("Content-Type") or "").lower()
+                if "application/json" in ctype:
+                    payload = json.loads(raw.decode("utf-8"))
+                    aud_b = self._decode_b64(payload.get("audio_b64"))
+                    thr = float(payload.get("threshold_db", -35.0))
+                    min_ms = int(payload.get("min_silence_ms", 450))
+                else:
+                    aud_b = raw
+                    thr = _parse_float(qs, "threshold_db", -35.0)
+                    min_ms = int(_parse_float(qs, "min_silence_ms", 450))
+                if not aud_b:
+                    self._send_json(400, {"error": "empty_audio"})
+                    return
+                self._send_json(200, audio_pro_engine.detect_silences(aud_b, threshold_db=thr, min_silence_ms=min_ms))
+                return
+
+            if route == "/api/audio/process":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                aud_b = self._decode_b64(payload.get("audio_b64"))
+                bgm_b = self._decode_b64(payload.get("bgm_b64")) or None
+                if not aud_b and payload.get("asset_id"):
+                    fp = asset_store.get_asset_file_path(str(payload["asset_id"]))
+                    aud_b = fp.read_bytes() if fp else b""
+                if not bgm_b and payload.get("bgm_asset_id"):
+                    bp = asset_store.get_asset_file_path(str(payload["bgm_asset_id"]))
+                    bgm_b = bp.read_bytes() if bp else None
+                if not aud_b:
+                    self._send_json(400, {"error": "empty_audio"})
+                    return
+                out_bytes, mime, ext, meta = audio_pro_engine.process_audio_pro(aud_b, payload, bgm_bytes=bgm_b)
+                self._send_bytes(
+                    200,
+                    out_bytes,
+                    mime,
+                    {
+                        "X-Audio-Format": ext,
+                        "X-Audio-Duration": str(meta["duration_sec"]),
+                        "Content-Disposition": f'attachment; filename="lumina-voice-pro.{ext}"',
+                    },
+                )
+                return
+
+            if route == "/api/audio/tts":
+                raw = self._read_body(max_bytes=128 * 1024)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                audio_bytes, mime, ext, engine = audio_pro_engine.generate_tts(
+                    text=str(payload.get("text", "")),
+                    voice=str(payload.get("voice", "vi-VN-HoaiMyNeural")),
+                    rate=str(payload.get("rate", "+0%")),
+                )
+                if payload.get("save_to_store"):
+                    saved = asset_store.save_asset(
+                        audio_bytes,
+                        name=f"TTS Voice ({payload.get('voice', 'AI')}).{ext}",
+                        kind="audio",
+                        mime_type=mime,
+                        source_module="vocal",
+                        metadata={"provider": engine, "script": str(payload.get("text", ""))[:300]},
+                    )
+                    self._send_json(201, {"ok": True, "asset": saved, "provider": engine})
+                    return
+                self._send_bytes(200, audio_bytes, mime, {"X-Audio-Format": engine, "Content-Disposition": f'attachment; filename="tts-voice.{ext}"'})
+                return
+
+            if route == "/api/audio/analyze":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                aud_b = self._decode_b64(payload.get("audio_b64"))
+                if not aud_b and payload.get("asset_id"):
+                    fp = asset_store.get_asset_file_path(str(payload["asset_id"]))
+                    aud_b = fp.read_bytes() if fp else b""
+                if not aud_b:
+                    self._send_json(400, {"error": "empty_audio"})
+                    return
+                res = audio_pro_engine.analyze_audio(aud_b, script_text=str(payload.get("script_text", "")))
+                self._send_json(200, res)
+                return
+
+            # --- AI Video Generator Jobs (Talking Photo, I2V + Audio Sync, Auto Story) ---
+            if route == "/api/jobs/ai-video/talking-photo":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                img_id = str(payload.get("image_asset_id") or "")
+                aud_id = str(payload.get("audio_asset_id") or "")
+                img_p = asset_store.get_asset_file_path(img_id)
+                aud_p = asset_store.get_asset_file_path(aud_id)
+                if not img_p or not aud_p:
+                    self._send_json(400, {"error": "missing_assets", "message": "Valid image_asset_id and audio_asset_id required."})
+                    return
+
+                def _run_talking(progress_cb, out_path: Path) -> dict[str, Any]:
+                    info = video_gen_adapters.generate_talking_photo(img_p, aud_p, payload, out_path, progress_cb=progress_cb)
+                    saved = asset_store.save_asset(
+                        out_path.read_bytes(),
+                        name=f"AI Talking Photo ({payload.get('aspect', '9:16')}).mp4",
+                        kind="video",
+                        mime_type="video/mp4",
+                        source_module="ai_video",
+                        metadata={**info, "mode": "talking_photo"},
+                    )
+                    return {
+                        **info,
+                        "result_asset_id": saved["id"],
+                        "result_asset": saved,
+                        "timeline_handoff": {"video_asset_id": saved["id"], "audio_asset_id": aud_id, "captions": []},
+                    }
+
+                job = job_manager.submit_job("talking", _run_talking, output_ext="mp4", meta={"mode": "talking_photo"})
+                self._send_json(202, {"ok": True, **job})
+                return
+
+            if route == "/api/jobs/ai-video/image-to-video":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                s_id = str(payload.get("start_image_asset_id") or "")
+                e_id = str(payload.get("end_image_asset_id") or "")
+                a_id = str(payload.get("audio_asset_id") or "")
+                s_p = asset_store.get_asset_file_path(s_id)
+                e_p = asset_store.get_asset_file_path(e_id) if e_id else None
+                a_p = asset_store.get_asset_file_path(a_id) if a_id else None
+                if not s_p:
+                    self._send_json(400, {"error": "missing_start_image"})
+                    return
+
+                def _run_i2v(progress_cb, out_path: Path) -> dict[str, Any]:
+                    info = video_gen_adapters.generate_image_to_video(s_p, e_p, a_p, payload, out_path, progress_cb=progress_cb)
+                    saved = asset_store.save_asset(
+                        out_path.read_bytes(),
+                        name=f"AI I2V {payload.get('camera_motion', 'zoom_in')}.mp4",
+                        kind="video",
+                        mime_type="video/mp4",
+                        source_module="ai_video",
+                        metadata={**info, "mode": "image_to_video"},
+                    )
+                    return {
+                        **info,
+                        "result_asset_id": saved["id"],
+                        "result_asset": saved,
+                        "timeline_handoff": {"video_asset_id": saved["id"], "audio_asset_id": a_id or None, "captions": []},
+                    }
+
+                job = job_manager.submit_job("i2v", _run_i2v, output_ext="mp4", meta={"mode": "image_to_video"})
+                self._send_json(202, {"ok": True, **job})
+                return
+
+            if route == "/api/jobs/ai-video/auto-story":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                ids = payload.get("image_asset_ids") or []
+                img_paths = [p for p in (asset_store.get_asset_file_path(str(i)) for i in ids) if p is not None]
+                a_id = str(payload.get("audio_asset_id") or "")
+                a_p = asset_store.get_asset_file_path(a_id)
+                if not img_paths or not a_p:
+                    self._send_json(400, {"error": "missing_assets", "message": "At least 1 image and 1 audio asset required."})
+                    return
+
+                def _run_story(progress_cb, out_path: Path) -> dict[str, Any]:
+                    info = video_gen_adapters.generate_auto_story(img_paths, a_p, payload, out_path, progress_cb=progress_cb)
+                    saved = asset_store.save_asset(
+                        out_path.read_bytes(),
+                        name=f"AI Story ({len(img_paths)} scenes).mp4",
+                        kind="video",
+                        mime_type="video/mp4",
+                        source_module="ai_video",
+                        metadata={**info, "mode": "auto_story"},
+                    )
+                    return {
+                        **info,
+                        "result_asset_id": saved["id"],
+                        "result_asset": saved,
+                        "timeline_handoff": {
+                            "video_asset_id": saved["id"],
+                            "audio_asset_id": a_id,
+                            "captions": info.get("captions") or [],
+                        },
+                    }
+
+                job = job_manager.submit_job("story", _run_story, output_ext="mp4", meta={"mode": "auto_story"})
+                self._send_json(202, {"ok": True, **job})
                 return
 
             # --- AI Video/Image Object Selection, Tracking Inpainting, Cutout & FFmpeg Export ---

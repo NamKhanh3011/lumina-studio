@@ -1239,11 +1239,83 @@ initI18n();
 initPresetsAndExportUI();
 checkout.verifyStoredPass();
 initSamples();
-// Deep links from Hub (?tool=beauty|sharpen|erase|cutout)
-(() => {
-  const tool = new URLSearchParams(window.location.search).get('tool');
+// Deep links from Hub (?tool=beauty|sharpen|erase|cutout) & AI Video Generator (?import_job=<id>)
+(async () => {
+  const params = new URLSearchParams(window.location.search);
+  const tool = params.get('tool');
   if (tool === 'beauty') switchTab('beauty');
   else if (tool === 'erase' || tool === 'cutout') switchTab('ai');
   else if (tool === 'sharpen') switchTab('color');
+
+  const importJobId = params.get('import_job');
+  if (importJobId) {
+    try {
+      const jr = await fetch(`../api/jobs/${encodeURIComponent(importJobId)}`);
+      if (!jr.ok) return;
+      const jd = await jr.json();
+      const handoff = jd?.result?.timeline_handoff;
+      if (!handoff?.video_asset_id) return;
+      const vr = await fetch(`../api/assets/${encodeURIComponent(handoff.video_asset_id)}`);
+      if (!vr.ok) return;
+      const vAsset = (await vr.json()).asset;
+      if (!vAsset) return;
+      store.addAsset({
+        id: vAsset.id,
+        name: vAsset.name,
+        url: vAsset.url,
+        sampleUrl: vAsset.url,
+        duration: vAsset.metadata?.duration_sec || 4.0,
+        width: vAsset.metadata?.width || 720,
+        height: vAsset.metadata?.height || 1280,
+        kind: 'video',
+      });
+      const vStart = store.getTrackEnd('video_main');
+      const vClip = createVideoClip({
+        assetId: vAsset.id,
+        name: vAsset.name,
+        startTime: vStart,
+        sourceIn: 0,
+        sourceOut: vAsset.metadata?.duration_sec || 4.0,
+        sampleUrl: vAsset.url,
+      });
+      store.addClip('video_main', vClip);
+      getOrCreateVideo(vAsset.id, 'main');
+
+      if (handoff.audio_asset_id) {
+        const ar = await fetch(`../api/assets/${encodeURIComponent(handoff.audio_asset_id)}`);
+        if (ar.ok) {
+          const aAsset = (await ar.json()).asset;
+          if (aAsset) {
+            const decoded = await audioMixer.decodeUrl(aAsset.url, aAsset.id, aAsset.name);
+            store.addAsset(decoded);
+            store.addClip('audio_main', createAudioClip({
+              assetId: decoded.id,
+              name: decoded.name,
+              startTime: vStart,
+              sourceIn: 0,
+              sourceOut: decoded.duration,
+              colorTag: '#10b981',
+            }));
+          }
+        }
+      }
+
+      if (Array.isArray(handoff.captions)) {
+        for (const cap of handoff.captions) {
+          const dur = Math.max(0.4, Number(cap.end || 1.5) - Number(cap.start || 0));
+          store.addClip('text_overlay', createTextClip({
+            content: String(cap.text || ''),
+            startTime: vStart + Number(cap.start || 0),
+            duration: dur,
+          }));
+        }
+      }
+      store.selectClip(vClip.id);
+      syncCanvasResolution();
+      showToast('Imported AI Video + Audio + Captions onto Timeline!', 'vip');
+    } catch (err) {
+      showToast(`Handoff error: ${err.message}`, 'error');
+    }
+  }
 })();
 requestAnimationFrame(tick);
