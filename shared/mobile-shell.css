@@ -1,0 +1,444 @@
+/* ==========================================================================
+   Lumina3D — Mobile Native App Shell UI (< 768px)
+   Applies Capacitor / PWA native feel:
+     - overscroll-behavior-y: contain (blocks pull-to-refresh data loss)
+     - user-select: none on interactive controls, no tap flash
+     - Fixed 48px + safe-area top header on mobile
+     - Fixed 60px + safe-area Bottom Navigation Bar (Hub, Photo, Vocal, Video, Vault)
+     - 44x44px minimum touch targets & smooth Bottom Sheet tool drawers
+   ========================================================================== */
+
+html,
+body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button,
+a,
+label,
+input[type="range"],
+.suite-link,
+.seg-btn,
+.tool-toggle-btn,
+.lmn-item {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Desktop hides mobile-only chrome */
+.lumina-mobile-nav,
+.lumina-sheet-handle {
+  display: none;
+}
+
+/* ── Mobile Native App Shell (< 768px) ─────────────────────────────────── */
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
+  }
+
+  /* Compact 48px + Safe-Area Top Header */
+  .studio-header {
+    height: calc(48px + env(safe-area-inset-top)) !important;
+    min-height: calc(48px + env(safe-area-inset-top)) !important;
+    max-height: none !important;
+    padding: env(safe-area-inset-top) 10px 0 10px !important;
+    gap: 8px !important;
+  }
+
+  /* Primary navigation moves to fixed Bottom Bar on sub-apps */
+  body:not(.is-hub) .studio-header > .sh-center {
+    display: none !important;
+  }
+
+  /* Hub keeps compact search pill in center */
+  body.is-hub .studio-header > .sh-center {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  body.is-hub .search-pill {
+    width: 100% !important;
+    height: 32px !important;
+  }
+
+  /* Hide secondary header chrome on phone width so 0px overlap */
+  .studio-header .sh-right .lang-select,
+  .studio-header .sh-right .ctrl-select,
+  .studio-header .sh-right #btn-stats,
+  .studio-header .sh-right #openStatsBtn,
+  .studio-header .sh-right #btn-hotkeys,
+  .studio-header .sh-right #btn-share-compare,
+  .studio-header .sh-right #provider-status-pill,
+  .studio-header .sh-right #btn-decon-env-guide,
+  .studio-header .sh-right .badge-timer,
+  .studio-header .sh-hw-pill {
+    display: none !important;
+  }
+
+  .studio-header .sh-right {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    gap: 5px !important;
+  }
+  .studio-header .sh-right button,
+  .studio-header .sh-right label.btn-upload {
+    height: 30px !important;
+    padding: 0 7px !important;
+    font-size: 12px !important;
+  }
+  .studio-header .sh-right .vip-badge,
+  .studio-header .sh-right .vip-status-badge {
+    height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+    gap: 4px !important;
+  }
+  .studio-header .sh-right #btn-install-pwa {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding: 0 !important;
+  }
+  body.is-vocal .studio-header .sh-right #vipBadgeLabel {
+    display: none !important;
+  }
+  body.is-vocal .studio-header .sh-right .vp-toggle-btn {
+    padding: 0 8px !important;
+  }
+  body.is-video .studio-header .sh-right .vip-badge #vip-badge-text {
+    font-size: 11px !important;
+  }
+  body.is-video .studio-header .sh-brand-name {
+    font-size: 15px !important;
+  }
+
+  .studio-header .sh-brand-name,
+  .studio-header .brand-name {
+    font-size: 15px !important;
+  }
+
+  /* Fixed Bottom Navigation Bar (60px + Safe-Area Inset) */
+  .lumina-mobile-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    height: calc(60px + env(safe-area-inset-bottom));
+    padding: 0 4px env(safe-area-inset-bottom) 4px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    background: rgba(11, 13, 18, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .lmn-item {
+    position: relative;
+    min-height: 46px;
+    min-width: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    text-decoration: none;
+    color: #7C8494;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+  .lmn-item svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .lmn-item.active {
+    color: #4F7CFF;
+    font-weight: 600;
+  }
+  .lmn-item.active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 28px;
+    height: 2px;
+    border-radius: 99px;
+    background: #4F7CFF;
+  }
+
+  /* Upgrade Hub Bottom Nav with Safe Area & Touch Targets */
+  #bottom-nav {
+    height: calc(60px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+  #bottom-nav button {
+    min-height: 46px !important;
+    min-width: 44px !important;
+  }
+  body.is-hub .meitu-main {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* 44x44px Thumb-Friendly Slider Hit Targets */
+  input[type="range"] {
+    height: 36px !important;
+    touch-action: pan-x;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px !important;
+    height: 22px !important;
+    margin-top: -9px !important;
+  }
+
+  /* Bottom Sheet Interactive Handle */
+  .lumina-sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 28px;
+    min-height: 28px;
+    cursor: grab;
+    background: transparent;
+    border: none;
+    flex-shrink: 0;
+  }
+  .lumina-sheet-handle::before {
+    content: "";
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.26);
+  }
+
+  /* ── Photo Studio Mobile Native Reflow ─────────────────────────────── */
+  body.is-photo .app-shell {
+    height: auto !important;
+    min-height: 100dvh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body.is-photo .app-toolbar {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px !important;
+    padding: 8px 10px !important;
+    height: auto !important;
+  }
+  body.is-photo .app-toolbar::-webkit-scrollbar { display: none; }
+  body.is-photo .toolbar-left,
+  body.is-photo .toolbar-right {
+    flex-shrink: 0 !important;
+  }
+  body.is-photo .workspace {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow: visible !important;
+    flex: 1 0 auto !important;
+  }
+  body.is-photo .viewport-stage {
+    height: 40dvh !important;
+    min-height: 230px !important;
+    max-height: 360px !important;
+    width: 100% !important;
+    flex-shrink: 0 !important;
+  }
+  body.is-photo .control-dock {
+    width: 100% !important;
+    max-width: 100vw !important;
+    border-left: none !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
+    border-radius: 16px 16px 0 0 !important;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+    transition: max-height 220ms ease;
+  }
+  body.is-photo .control-dock.sheet-collapsed .dock-body {
+    max-height: 28dvh !important;
+    overflow-y: auto !important;
+  }
+  body.is-photo .dock-tabs {
+    overflow-x: auto !important;
+    scrollbar-width: none;
+  }
+  body.is-photo .dock-tabs button {
+    min-height: 44px !important;
+    white-space: nowrap !important;
+  }
+  body.is-photo .dock-footer {
+    position: sticky;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    background: #0e0e11;
+    z-index: 20;
+  }
+
+  /* ── Video Editor Mobile Native Reflow ─────────────────────────────── */
+  body.is-video .app-shell {
+    height: auto !important;
+    min-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-bottom: calc(66px + env(safe-area-inset-bottom)) !important;
+  }
+  body.is-video .project-subbar {
+    height: auto !important;
+    min-height: 40px !important;
+    max-height: none !important;
+    padding: 6px 10px !important;
+    overflow-x: auto !important;
+    width: 100% !important;
+  }
+  body.is-video .splitter-v,
+  body.is-video .splitter-h {
+    display: none !important;
+  }
+  body.is-video .workspace-upper {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: visible !important;
+    width: 100% !important;
+  }
+  body.is-video .center-stage {
+    order: 1;
+    width: 100% !important;
+    min-height: 0 !important;
+  }
+  body.is-video .viewport {
+    height: 34dvh !important;
+    min-height: 210px !important;
+    width: 100% !important;
+  }
+  body.is-video .stage-toolbar,
+  body.is-video .transport-bar {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    scrollbar-width: none;
+  }
+  body.is-video .left-dock {
+    order: 2;
+    width: 100% !important;
+    max-height: 260px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-y: auto !important;
+  }
+  body.is-video .right-dock {
+    order: 3;
+    width: 100% !important;
+    border-left: none !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px 16px 0 0;
+  }
+  body.is-video .timeline-dock {
+    width: 100% !important;
+    height: 240px !important;
+    min-height: 240px !important;
+  }
+  body.is-video .tl-toolbar {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+  }
+
+  /* ── Vocal AI Mobile Native Reflow ─────────────────────────────────── */
+  body.is-vocal .app-shell {
+    padding: 0 0 calc(76px + env(safe-area-inset-bottom)) 0 !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+  body.is-vocal .source-bar,
+  body.is-vocal .control-grid,
+  body.is-vocal .export-grid {
+    grid-template-columns: 1fr !important;
+  }
+  body.is-vocal .panel {
+    margin: 0 8px !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+  body.is-vocal .abc-switch {
+    grid-template-columns: 1fr !important;
+  }
+  body.is-vocal .sample-list {
+    display: flex !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    gap: 8px !important;
+  }
+  body.is-vocal .sample-card {
+    min-width: 210px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* ── AI Video & Deconstruct Mobile Native Reflow ───────────────────── */
+  body.is-ai-video .aiv-grid,
+  body.is-deconstruct .dec-workspace {
+    grid-template-columns: 1fr !important;
+    padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+  }
+  body.is-ai-video .gen-stage,
+  body.is-deconstruct .dec-stage-col {
+    padding: 10px !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+  body.is-ai-video .slot-grid-2,
+  body.is-ai-video .ctrl-grid-3,
+  body.is-ai-video .ctrl-grid-2 {
+    grid-template-columns: 1fr !important;
+  }
+  body.is-ai-video .mode-tabs {
+    display: flex !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+  }
+  body.is-ai-video .mode-tab {
+    flex-shrink: 0 !important;
+    min-height: 44px !important;
+  }
+  body.is-deconstruct .ingest-url-wrap {
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  body.is-deconstruct .ingest-url-wrap .ctrl-select,
+  body.is-deconstruct .ingest-url-wrap .ingest-input,
+  body.is-deconstruct .ingest-url-wrap .btn-primary {
+    width: 100% !important;
+    min-height: 42px !important;
+  }
+  body.is-deconstruct .stem-row {
+    grid-template-columns: minmax(0, 1fr) 60px 58px !important;
+  }
+  body.is-deconstruct .stem-wave,
+  body.is-deconstruct .stem-vol {
+    display: none !important;
+  }
+  body.is-deconstruct .monitor-viewport {
+    height: 210px !important;
+  }
+  body.is-deconstruct .transport-end {
+    margin-left: 0 !important;
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+  }
+}
+
+@media (max-width: 420px) {
+  body.is-hub .studio-header .sh-brand-name {
+    display: none !important;
+  }
+}
