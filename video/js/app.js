@@ -1466,9 +1466,86 @@ async function boot() {
     } catch { /* ignore */ }
   }
 
-  // Handle ?import_job= from AI Video Generator OR load 2 demo clips with transition seam
+  // Handle ?import_remix= from Layer Deconstructor / My Vault
+  const importRemixId = new URLSearchParams(window.location.search).get('import_remix');
   const importJobId = new URLSearchParams(window.location.search).get('import_job');
-  if (importJobId) {
+  if (importRemixId) {
+    let remix = null;
+    if (importRemixId !== 'local') {
+      try {
+        const rr = await fetch(`../api/deconstruct/remix-handoff/${encodeURIComponent(importRemixId)}`);
+        if (rr.ok) remix = (await rr.json()).payload || null;
+      } catch { /* fallback to localStorage */ }
+    }
+    if (!remix) {
+      try { remix = JSON.parse(localStorage.getItem('lumina_remix_handoff') || 'null'); } catch { remix = null; }
+    }
+    if (remix && Array.isArray(remix.scenes) && remix.scenes.length) {
+      store.resetProject(remix.title || 'Remixed Video');
+      titleInputEl.value = store.project.title;
+      const preset = remix.color_preset || null;
+      let cursor = 0;
+      let firstId = null;
+      for (const sc of remix.scenes) {
+        const aid = sc.asset_id || uid('rmx_sc');
+        const dur = Math.max(0.5, Number(sc.duration_sec || 3.0));
+        if (sc.url && !store.getAsset(aid)) {
+          store.addAsset({ id: aid, name: sc.label || 'Scene', url: sc.url, sampleUrl: sc.url, duration: dur, width: 640, height: 360, kind: sc.kind === 'image' ? 'image' : 'video' });
+        }
+        const cl = sc.kind === 'image'
+          ? createImageClip({ assetId: aid, name: sc.label || 'Remixed Image', startTime: cursor, duration: dur })
+          : createVideoClip({ assetId: aid, name: sc.label || 'Remixed Scene', startTime: cursor, sourceIn: 0, sourceOut: dur, sampleUrl: sc.url });
+        cl.transitionIn = sc.transition || (cursor > 0 ? 'crossfade' : 'none');
+        cl.transitionDuration = 0.45;
+        if (preset) {
+          if (preset.lut) cl.color.lut = preset.lut;
+          if (typeof preset.shadowLift === 'number') cl.color.shadowLift = preset.shadowLift;
+          if (typeof preset.contrast === 'number') cl.color.contrast = preset.contrast;
+          if (typeof preset.saturation === 'number') cl.color.saturation = preset.saturation;
+          if (typeof preset.warmth === 'number') cl.color.warmth = preset.warmth;
+          if (typeof preset.exposure === 'number') cl.color.exposure = preset.exposure;
+        }
+        store.addClip('video_main', cl, false);
+        if (!firstId) firstId = cl.id;
+        if (sc.kind === 'image') getOrCreateImage(aid);
+        else { getOrCreateVideo(aid, 'main'); extractVideoFilmstrip(store.getAsset(aid)); }
+        cursor += dur;
+      }
+
+      // Load each active separated audio stem onto its own track
+      const stems = Array.isArray(remix.stems) ? remix.stems : [];
+      for (let si = 0; si < stems.length; si++) {
+        const st = stems[si];
+        if (!st.url) continue;
+        try {
+          const dec = await audioMixer.decodeUrl(st.url, st.asset_id || uid('stem'), st.label || `Stem ${si + 1}`);
+          store.addAsset(dec);
+          const trId = si === 0 ? 'audio_main' : (si === 1 ? findOrCreateSfxTrack().id : store.addTrack('audio').id);
+          store.addClip(trId, createAudioClip({
+            assetId: dec.id, name: st.label || dec.name, startTime: 0, sourceOut: dec.duration,
+            volume: Number(st.volume ?? 0.85), colorTag: st.color || '#14B8A6', audioRole: st.role || 'music',
+          }), false);
+        } catch { /* skip unreadable stem */ }
+      }
+
+      // Add synced captions + beat markers
+      for (const cap of (remix.captions || [])) {
+        store.addClip('text_overlay', createTextClip({
+          content: String(cap.text || ''), startTime: Number(cap.start || 0),
+          duration: Math.max(0.5, Number(cap.end || 1.5) - Number(cap.start || 0)),
+          stylePatch: { fontSize: 38, showBg: true, yOffset: 0.30 },
+        }), false);
+      }
+      store.project.markers = (remix.beats_sec || []).slice(0, 20).map((bt, bi) => ({ id: uid('bt'), time: Number(bt), label: `B${bi + 1}` }));
+      if (firstId) store.selectClip(firstId);
+      syncCanvasResolution();
+      timelineUI.fitToScreen();
+      sourceBadgeEl.textContent = `Remixed • ${remix.scenes.length} Scenes • ${stems.length} Stems`;
+      showToast(`Loaded Remixed Multi-Layer Project (${remix.scenes.length} scenes + ${stems.length} stems)!`, 'vip');
+    } else if (samples.length) {
+      await loadFlagshipDemoProject();
+    }
+  } else if (importJobId) {
     try {
       const jr = await fetch(`../api/jobs/${encodeURIComponent(importJobId)}`);
       if (jr.ok) {
