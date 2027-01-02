@@ -74,9 +74,18 @@ function createStudioImpulse(ctx, seconds = 1.1, decay = 2.6) {
 }
 
 export const BUILTIN_BGM_TRACKS = [
-  { id: 'bgm_lofi', name: 'Lo-Fi Velvet Drift', bpm: 84, duration: 10.0, color: '#e11d48' },
-  { id: 'bgm_cyber', name: 'Cyber Neon Pulse', bpm: 118, duration: 10.0, color: '#8b5cf6' },
-  { id: 'bgm_cinema', name: 'Cinema Warm Pad', bpm: 72, duration: 10.0, color: '#0ea5e9' },
+  { id: 'bgm_lofi', name: 'Lo-Fi Velvet Drift', bpm: 84, duration: 10.0, color: '#14B8A6' },
+  { id: 'bgm_cyber', name: 'Cyber Neon Pulse', bpm: 118, duration: 10.0, color: '#3B82F6' },
+  { id: 'bgm_cinema', name: 'Cinema Warm Pad', bpm: 72, duration: 10.0, color: '#8B5CF6' },
+];
+
+export const BUILTIN_SFX_TRACKS = [
+  { id: 'sfx_whoosh', name: 'Whoosh Transition', duration: 0.75, color: '#10B981' },
+  { id: 'sfx_pop', name: 'Clean UI Pop', duration: 0.28, color: '#22C55E' },
+  { id: 'sfx_boom', name: 'Cinema Sub Boom', duration: 1.4, color: '#0EA5E9' },
+  { id: 'sfx_shutter', name: 'Camera Shutter', duration: 0.32, color: '#14B8A6' },
+  { id: 'sfx_riser', name: 'Tension Riser', duration: 1.8, color: '#6366F1' },
+  { id: 'sfx_glitch', name: 'Digital Glitch Hit', duration: 0.45, color: '#EC4899' },
 ];
 
 export class AudioMixer {
@@ -322,6 +331,123 @@ export class AudioMixer {
     return this.peaks.get(assetId) || [];
   }
 
+  async synthesizeBuiltinSfx(sfxId) {
+    this.ensureReady();
+    const meta = BUILTIN_SFX_TRACKS.find((s) => s.id === sfxId) || BUILTIN_SFX_TRACKS[0];
+    const assetId = `builtin_${meta.id}`;
+    if (this.buffers.has(assetId)) {
+      const b = this.buffers.get(assetId);
+      return {
+        id: assetId,
+        name: meta.name,
+        duration: Number(b.duration.toFixed(3)),
+        peaks: this.peaks.get(assetId) || [],
+        colorTag: meta.color,
+        kind: 'audio',
+      };
+    }
+
+    const sr = 44100;
+    const len = Math.max(1024, Math.floor(sr * meta.duration));
+    const buf = this.ctx.createBuffer(2, len, sr);
+    const L = buf.getChannelData(0);
+    const R = buf.getChannelData(1);
+
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const p = i / len;
+      let val = 0;
+      if (meta.id === 'sfx_whoosh') {
+        const env = Math.sin(p * Math.PI);
+        val = (Math.random() * 2 - 1) * env * 0.55 * (0.4 + 0.6 * Math.sin(2 * Math.PI * (140 + 480 * p) * t * 0.15));
+      } else if (meta.id === 'sfx_pop') {
+        const env = Math.exp(-p * 18);
+        val = Math.sin(2 * Math.PI * (240 + 520 * (1 - p)) * t) * env * 0.85;
+      } else if (meta.id === 'sfx_boom') {
+        const env = Math.exp(-p * 3.8);
+        val = (Math.sin(2 * Math.PI * (38 + 68 * Math.exp(-p * 12)) * t) + 0.18 * (Math.random() * 2 - 1) * Math.exp(-p * 14)) * env * 0.9;
+      } else if (meta.id === 'sfx_shutter') {
+        const burst = p < 0.18 ? Math.exp(-p * 28) : (p > 0.36 && p < 0.55 ? Math.exp(-(p - 0.36) * 30) : 0);
+        val = (Math.random() * 2 - 1) * burst * 0.78;
+      } else if (meta.id === 'sfx_riser') {
+        const env = p * p;
+        val = (Math.sin(2 * Math.PI * (110 + 980 * p * p) * t) * 0.55 + (Math.random() * 2 - 1) * 0.25) * env * 0.75;
+      } else {
+        const gate = Math.sin(p * Math.PI * 16) > 0 ? 1 : 0.25;
+        val = (Math.sin(2 * Math.PI * (280 + 420 * ((i % 400) / 400)) * t) + 0.5 * (Math.random() * 2 - 1)) * gate * (1 - p) * 0.65;
+      }
+      L[i] = Math.max(-0.98, Math.min(0.98, val));
+      R[i] = Math.max(-0.98, Math.min(0.98, val * (meta.id === 'sfx_whoosh' ? (0.4 + 0.6 * p) : 0.98)));
+    }
+
+    const peaks = computePeaks(buf, 80);
+    const wavBlob = encodeWavFromBuffer(buf);
+    this.buffers.set(assetId, buf);
+    this.peaks.set(assetId, peaks);
+    return {
+      id: assetId,
+      name: meta.name,
+      duration: meta.duration,
+      sampleRate: sr,
+      channels: 2,
+      peaks,
+      colorTag: meta.color,
+      url: URL.createObjectURL(wavBlob),
+      kind: 'audio',
+    };
+  }
+
+  async startVoiceoverCapture() {
+    this.ensureReady();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Microphone access is not supported in this browser.');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    const rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    this._voStream = stream;
+    this._voRecorder = rec;
+    this._voChunks = chunks;
+    rec.start(150);
+    return true;
+  }
+
+  async stopVoiceoverCapture() {
+    if (!this._voRecorder || this._voRecorder.state === 'inactive') return null;
+    const rec = this._voRecorder;
+    const stream = this._voStream;
+    const chunks = this._voChunks;
+    await new Promise((resolve) => {
+      rec.onstop = resolve;
+      rec.stop();
+    });
+    stream?.getTracks().forEach((t) => t.stop());
+    this._voRecorder = null;
+    this._voStream = null;
+    this._voChunks = [];
+
+    const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+    const arr = await blob.arrayBuffer();
+    const audioBuffer = await this.ctx.decodeAudioData(arr.slice(0));
+    const assetId = `vo_${Date.now().toString(36)}`;
+    const peaks = computePeaks(audioBuffer, 140);
+    this.buffers.set(assetId, audioBuffer);
+    this.peaks.set(assetId, peaks);
+    return {
+      id: assetId,
+      name: `Voiceover ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+      duration: Number(audioBuffer.duration.toFixed(3)),
+      sampleRate: audioBuffer.sampleRate,
+      channels: audioBuffer.numberOfChannels,
+      peaks,
+      colorTag: '#0EA5E9',
+      url: URL.createObjectURL(blob),
+      blob,
+      kind: 'audio',
+    };
+  }
+
   stopAllScheduled() {
     for (const { src, gain } of this.activeSources.values()) {
       try {
@@ -347,61 +473,64 @@ export class AudioMixer {
     this.stopAllScheduled();
     this.isPlaying = true;
     const now = this.ctx.currentTime;
-    const audioTrack = project.tracks.find((t) => t.id === 'audio_main');
-    if (!audioTrack || audioTrack.muted) return;
+    const audioTracks = project.tracks.filter((t) => t.kind === 'audio');
+    const anySolo = audioTracks.some((t) => t.solo);
 
-    for (const clip of audioTrack.clips) {
-      if (clip.muted) continue;
-      const buf = this.buffers.get(clip.assetId);
-      if (!buf) continue;
-      const clipEnd = clip.startTime + clip.duration;
-      if (clipEnd <= timelineTime + 0.01) continue;
+    for (const audioTrack of audioTracks) {
+      if (audioTrack.muted || (anySolo && !audioTrack.solo)) continue;
+      for (const clip of audioTrack.clips) {
+        if (clip.muted) continue;
+        const buf = this.buffers.get(clip.assetId);
+        if (!buf) continue;
+        const clipEnd = clip.startTime + clip.duration;
+        if (clipEnd <= timelineTime + 0.01) continue;
 
-      const delaySec = Math.max(0, clip.startTime - timelineTime);
-      const passedSec = Math.max(0, timelineTime - clip.startTime);
-      const speed = Math.max(0.25, Math.min(4.0, Number(clip.speed || 1)));
-      const srcOffset = Math.max(0, (clip.sourceIn || 0) + passedSec * speed);
-      const remainTimelineDur = Math.max(0.02, clip.duration - passedSec);
-      const remainSrcDur = Math.min(buf.duration - srcOffset, remainTimelineDur * speed);
-      if (remainSrcDur <= 0.02) continue;
+        const delaySec = Math.max(0, clip.startTime - timelineTime);
+        const passedSec = Math.max(0, timelineTime - clip.startTime);
+        const speed = Math.max(0.25, Math.min(4.0, Number(clip.speed || 1)));
+        const srcOffset = Math.max(0, (clip.sourceIn || 0) + passedSec * speed);
+        const remainTimelineDur = Math.max(0.02, clip.duration - passedSec);
+        const remainSrcDur = Math.min(buf.duration - srcOffset, remainTimelineDur * speed);
+        if (remainSrcDur <= 0.02) continue;
 
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      src.playbackRate.value = speed;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = speed;
 
-      const gain = this.ctx.createGain();
-      const targetVol = Math.max(0, Math.min(2.0, Number(clip.volume ?? 1.0)));
-      const fadeIn = Math.max(0, Math.min(clip.duration * 0.45, Number(clip.fadeIn || 0)));
-      const fadeOut = Math.max(0, Math.min(clip.duration * 0.45, Number(clip.fadeOut || 0)));
-      const tStart = now + delaySec;
-      const tEnd = tStart + remainTimelineDur;
+        const gain = this.ctx.createGain();
+        const targetVol = Math.max(0, Math.min(2.0, Number(clip.volume ?? 1.0)));
+        const fadeIn = Math.max(0, Math.min(clip.duration * 0.45, Number(clip.fadeIn || 0)));
+        const fadeOut = Math.max(0, Math.min(clip.duration * 0.45, Number(clip.fadeOut || 0)));
+        const tStart = now + delaySec;
+        const tEnd = tStart + remainTimelineDur;
 
-      gain.gain.setValueAtTime(0, tStart);
-      if (passedSec < fadeIn && fadeIn > 0.01) {
-        const startRatio = passedSec / fadeIn;
-        gain.gain.setValueAtTime(targetVol * startRatio, tStart);
-        gain.gain.linearRampToValueAtTime(targetVol, tStart + (fadeIn - passedSec));
-      } else {
-        gain.gain.setValueAtTime(targetVol, tStart);
-      }
-
-      if (fadeOut > 0.01) {
-        const fadeOutStart = Math.max(tStart, tEnd - fadeOut);
-        gain.gain.setValueAtTime(targetVol, fadeOutStart);
-        gain.gain.linearRampToValueAtTime(0.0001, tEnd);
-      } else {
-        gain.gain.setValueAtTime(targetVol, Math.max(tStart, tEnd - 0.01));
-      }
-
-      src.connect(gain);
-      gain.connect(this.masterGain);
-      src.start(tStart, srcOffset, remainSrcDur);
-      this.activeSources.set(clip.id, { src, gain });
-      src.onended = () => {
-        if (this.activeSources.get(clip.id)?.src === src) {
-          this.activeSources.delete(clip.id);
+        gain.gain.setValueAtTime(0, tStart);
+        if (passedSec < fadeIn && fadeIn > 0.01) {
+          const startRatio = passedSec / fadeIn;
+          gain.gain.setValueAtTime(targetVol * startRatio, tStart);
+          gain.gain.linearRampToValueAtTime(targetVol, tStart + (fadeIn - passedSec));
+        } else {
+          gain.gain.setValueAtTime(targetVol, tStart);
         }
-      };
+
+        if (fadeOut > 0.01) {
+          const fadeOutStart = Math.max(tStart, tEnd - fadeOut);
+          gain.gain.setValueAtTime(targetVol, fadeOutStart);
+          gain.gain.linearRampToValueAtTime(0.0001, tEnd);
+        } else {
+          gain.gain.setValueAtTime(targetVol, Math.max(tStart, tEnd - 0.01));
+        }
+
+        src.connect(gain);
+        gain.connect(this.masterGain);
+        src.start(tStart, srcOffset, remainSrcDur);
+        this.activeSources.set(clip.id, { src, gain });
+        src.onended = () => {
+          if (this.activeSources.get(clip.id)?.src === src) {
+            this.activeSources.delete(clip.id);
+          }
+        };
+      }
     }
   }
 

@@ -3,193 +3,208 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>CineGrade Pro — Multi-Track Video &amp; Meitu AI Studio | Lumina Studio</title>
-  <meta name="description" content="Non-destructive multi-track video editor (CapCut-level timeline, waveforms, transitions) + Meitu-level real-time Face/Body AI retouch, Smart Object Removal & 4K FFmpeg MP4 export.">
-  <meta name="theme-color" content="#000000">
+  <title>CineGrade Pro — Flagship Multi-Track Video Studio | Lumina Studio</title>
+  <meta name="description" content="Flagship 4-region non-destructive multi-track video editor with Drag & Drop Asset Dock, SFX/BGM/Voiceover recording, Meitu Face/Body AI, Object Erase, Transitions & 4K FFmpeg MP4 export.">
+  <meta name="theme-color" content="#090A0D">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
-  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=6">
-  <link rel="stylesheet" href="./css/cinema.css?v=6">
+  <link rel="stylesheet" href="./css/variables.css?v=8">
+  <link rel="stylesheet" href="./css/cinema.css?v=8">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Studio Header -->
-    <header class="cinema-header">
-      <div class="header-left">
+  <div id="app-shell" class="app-shell">
+    <!-- ── 1. TOP STUDIO BAR (48px) ──────────────────────────────── -->
+    <header class="studio-topbar">
+      <div class="topbar-left">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="15" height="14" rx="2"></rect>
               <polygon points="22 7 17 12 22 17 22 7"></polygon>
             </svg>
           </div>
-          <div class="brand-name">Cine<span>Grade</span> <em class="pro-pill">PRO</em></div>
+          <input id="project-title-input" class="project-title-input" type="text" value="Untitled Pro Edit" aria-label="Project title">
+          <span id="save-status-pill" class="save-pill">Saved</span>
         </div>
 
         <nav class="suite-switcher" aria-label="Switch studio tool">
           <a href="../" class="suite-link">Hub</a>
-          <a href="../photo/" class="suite-link">Photo 3D</a>
-          <a href="../vocal/" class="suite-link">Vocal AI</a>
+          <a href="../photo/" class="suite-link">Photo</a>
+          <a href="../vocal/" class="suite-link">Vocal</a>
           <a href="../ai-video/" class="suite-link">AI Video</a>
           <a href="../video/" class="suite-link active">Video</a>
         </nav>
       </div>
 
-      <div class="header-right">
-        <button id="btn-undo" class="btn-icon" type="button" title="Undo (Ctrl+Z)" disabled>&#8630;</button>
-        <button id="btn-redo" class="btn-icon" type="button" title="Redo (Ctrl+Y)" disabled>&#8631;</button>
-        <button id="btn-save-project" class="btn-ghost" type="button" title="Export Project JSON">Save JSON</button>
-        <button id="btn-load-project" class="btn-ghost" type="button" title="Load Project JSON">Load</button>
+      <div class="topbar-center">
+        <button id="btn-undo" class="tb-icon" type="button" title="Undo (Ctrl+Z)" disabled>&#8630;</button>
+        <button id="btn-redo" class="tb-icon" type="button" title="Redo (Ctrl+Y)" disabled>&#8631;</button>
+        <select id="top-aspect-select" class="tb-select" aria-label="Canvas aspect ratio">
+          <option value="original">Ratio: Source</option>
+          <option value="ig_reels_9x16">9:16 TikTok</option>
+          <option value="yt_16x9">16:9 YouTube</option>
+          <option value="ig_square_1x1">1:1 Square</option>
+          <option value="ig_post_4x5">4:5 IG Post</option>
+          <option value="cinema_239">2.39:1 Scope</option>
+        </select>
+        <button id="btn-save-project" class="tb-icon" type="button" title="Save Project JSON">&#128190;</button>
+        <button id="btn-load-project" class="tb-icon" type="button" title="Load Project JSON">&#128194;</button>
         <input id="project-file-input" type="file" accept=".json,application/json" class="hidden">
+        <input id="file-input" type="file" accept="video/*,image/*" multiple class="hidden">
+        <input id="audio-file-input" type="file" accept="audio/*" class="hidden">
+      </div>
+
+      <div class="topbar-right">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
-        <button id="btn-upload" class="btn-upload" type="button">+ Import Media</button>
-        <input id="file-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" multiple class="hidden">
-        <input id="audio-file-input" type="file" accept="audio/mpeg,audio/wav,audio/aac,audio/ogg,audio/*" class="hidden">
-        <button id="vip-badge" class="vip-badge" type="button" title="All-Access Lifetime VIP Status">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="vip-badge-text">$1.99 Lifetime VIP</span>
+        <button id="btn-hotkeys" class="tb-icon" type="button" title="Keyboard Shortcuts (?)">?</button>
+        <button id="btn-stats" class="tb-icon" type="button" title="Studio Telemetry">&#128202;</button>
+        <button id="vip-badge" class="vip-badge" type="button">
+          <span class="status-dot"></span>
+          <span id="vip-badge-text">$1.99 VIP</span>
         </button>
-        <button id="btn-stats" class="btn-ghost" type="button">Stats</button>
+        <button id="btn-open-export" class="btn-export-cta" type="button">Export</button>
       </div>
     </header>
 
-    <!-- Main NLE Grid: Stage + Right Inspector Dock -->
-    <main class="workspace">
-      <section class="stage-pane">
-        <!-- Stage Toolbar -->
+    <!-- ── 2. UPPER 3-COLUMN RESIZABLE WORKSPACE ─────────────────── -->
+    <div class="workspace-upper">
+      <!-- Left Panel: Icon Rail + Rich Insertion Dock -->
+      <aside class="left-dock" aria-label="Asset and Insertion Dock">
+        <nav id="icon-rail" class="icon-rail">
+          <button class="rail-btn active" type="button" data-rail="media"><i>&#128193;</i><span>Media</span></button>
+          <button class="rail-btn" type="button" data-rail="audio"><i>&#9835;</i><span>Audio</span></button>
+          <button class="rail-btn" type="button" data-rail="text"><i>T</i><span>Text</span></button>
+          <button class="rail-btn" type="button" data-rail="stickers"><i>&#9734;</i><span>Shapes</span></button>
+          <button class="rail-btn" type="button" data-rail="effects"><i>&#10022;</i><span>FX</span></button>
+          <button class="rail-btn" type="button" data-rail="transitions"><i>&#8644;</i><span>Trans</span></button>
+          <button class="rail-btn" type="button" data-rail="ai"><i>&#9672;</i><span>AI</span></button>
+        </nav>
+
+        <div class="ins-panel">
+          <div class="ins-head">
+            <strong id="ins-title">Media &amp; Assets</strong>
+            <input id="ins-search" class="ins-search" type="search" placeholder="Search assets, SFX, presets...">
+          </div>
+          <div id="ins-content" class="ins-content"></div>
+        </div>
+      </aside>
+
+      <div id="splitter-left" class="splitter-v" role="separator" aria-orientation="vertical"></div>
+
+      <!-- Center Stage: Preview Monitor + Transport -->
+      <section class="center-stage">
         <div class="stage-toolbar">
           <div class="stage-meta-left">
-            <span id="source-badge" class="source-badge">Ready &bull; Multi-Track NLE</span>
-            <span id="ai-tracking-badge" class="ai-badge">AI Tracking Ready</span>
+            <span id="source-badge" class="source-badge">Ready</span>
+            <span id="ai-tracking-badge" class="ai-badge">AI Tracking</span>
           </div>
-
           <div class="toolbar-right-group">
-            <div id="view-mode-group" class="segmented-control" role="tablist" aria-label="Preview compare mode">
+            <div id="view-mode-group" class="segmented-control">
               <button class="seg-btn active" type="button" data-mode="after">Program</button>
               <button class="seg-btn" type="button" data-mode="split">Split</button>
               <button class="seg-btn" type="button" data-mode="before">Original</button>
             </div>
-            <button id="btn-hold-compare" class="tool-toggle-btn" type="button" title="Hold to compare Original">Hold B/A</button>
+            <button id="btn-hold-compare" class="tool-toggle-btn" type="button">Hold B/A</button>
+            <button id="btn-safe-zone" class="tool-toggle-btn" type="button" title="Toggle 9:16 Safe Zone">Safe</button>
             <div class="tool-toggle-group">
-              <button id="btn-magic-sharpen" class="tool-toggle-btn magic-sharpen" type="button">&#10022; HD Sharpen</button>
-              <button id="btn-magic-beauty" class="tool-toggle-btn magic-beauty" type="button">&#10047; Beauty &amp; Blush</button>
-              <button id="btn-magic-auto" class="tool-toggle-btn magic-auto" type="button">&#9733; Auto Cinema</button>
+              <button id="btn-magic-sharpen" class="tool-toggle-btn" type="button">&#10022; HD Sharpen</button>
+              <button id="btn-magic-beauty" class="tool-toggle-btn" type="button">&#10047; Beauty &amp; Blush</button>
+              <button id="btn-magic-auto" class="tool-toggle-btn" type="button">&#9733; Auto Cinema</button>
             </div>
           </div>
         </div>
 
-        <!-- Program Monitor Viewport -->
         <div id="viewport" class="viewport">
           <canvas id="video-canvas" width="960" height="540"></canvas>
           <canvas id="mask-canvas" width="960" height="540" class="mask-canvas hidden"></canvas>
-
-          <span id="tag-before" class="compare-tag left hidden">Original</span>
-          <span id="tag-after" class="compare-tag right hidden">CineGrade Pro</span>
-
-          <div id="split-line" class="split-line hidden" role="slider" aria-label="Before and after split curtain">
-            <div id="split-handle" class="split-handle">&harr;</div>
+          <div id="safe-zone-overlay" class="safe-zone-overlay hidden"><span>9:16 SAFE ZONE</span></div>
+          <div id="guide-v" class="align-guide-v hidden" aria-hidden="true"></div>
+          <div id="guide-h" class="align-guide-h hidden" aria-hidden="true"></div>
+          <div id="stage-selection-box" class="stage-selection-box hidden" aria-label="Transform selection box">
+            <span class="sel-corner tl"></span>
+            <span class="sel-corner tr"></span>
+            <span class="sel-corner bl"></span>
+            <span class="sel-corner br"></span>
+            <span class="sel-rot-stem" aria-hidden="true"></span>
+            <span class="sel-rot-handle" title="Drag to rotate"></span>
+          </div>
+          <div id="empty-stage-hint" class="empty-stage-hint hidden">
+            <strong>Drop Video, Photo, or Audio to Begin</strong>
+            <span>Use the left Media Dock to insert clips or pull from Photo / AI Video Studio</span>
           </div>
 
-          <div id="spot-orb" class="spot-orb hidden" title="Drag 3D Cinema Spotlight">&#10022;</div>
+          <span id="tag-before" class="compare-tag left hidden">Original</span>
+          <span id="tag-after" class="compare-tag right hidden">Graded</span>
 
-          <!-- Async Job / Export Progress Overlay -->
+          <div id="split-line" class="split-line hidden">
+            <div class="split-handle">&harr;</div>
+          </div>
+          <div id="spot-orb" class="spot-orb hidden" title="Drag Key Spotlight">&#10022;</div>
+
           <div id="export-overlay" class="export-overlay hidden">
             <div class="export-card">
-              <div class="export-title" id="export-overlay-title">Rendering Timeline&hellip;</div>
-              <div class="export-progress-bar">
-                <div id="export-progress-fill" class="export-progress-fill"></div>
-              </div>
-              <div id="export-progress-text" class="export-text">0% &bull; Initializing&hellip;</div>
+              <div id="export-overlay-title" class="export-title">Rendering Timeline&hellip;</div>
+              <div class="export-progress-bar"><div id="export-progress-fill" class="export-progress-fill"></div></div>
+              <div id="export-progress-text" class="export-text">0%</div>
               <button id="btn-cancel-export" class="btn-ghost" type="button">Cancel</button>
             </div>
           </div>
         </div>
 
-        <!-- Frame-Accurate Transport Bar -->
         <div class="transport-bar">
           <div class="transport-controls">
-            <button id="btn-step-back" class="btn-transport" type="button" title="Previous Frame (,)">&#9664; -1f</button>
+            <button id="btn-step-back" class="btn-transport" type="button" title="Previous Frame (←)">&#9664;</button>
             <button id="btn-play" class="btn-transport primary" type="button" title="Play / Pause (Space)">&#9654; Play</button>
-            <button id="btn-step-fwd" class="btn-transport" type="button" title="Next Frame (.)">+1f &#9654;</button>
+            <button id="btn-step-fwd" class="btn-transport" type="button" title="Next Frame (→)">&#9654;</button>
             <button id="btn-loop" class="btn-transport active" type="button">Loop</button>
           </div>
-          <div class="transport-meta">
-            <span id="timecode-display" class="timecode">00:00.00 / 00:04.00</span>
-          </div>
-          <div class="transport-quick-add">
-            <button id="btn-add-pip" class="btn-mini" type="button">+ PIP</button>
-            <button id="btn-add-text" class="btn-mini" type="button">+ Text</button>
-            <button id="btn-add-fx" class="btn-mini" type="button">+ FX</button>
-            <button id="btn-add-music" class="btn-mini" type="button">+ Music</button>
+          <span id="timecode-display" class="timecode">00:00:00:00 / 00:00:04:00</span>
+          <div class="transport-right">
+            <select id="preview-speed-select" class="tb-select" title="Preview Speed" aria-label="Preview speed">
+              <option value="0.5">0.5&times;</option>
+              <option value="1" selected>1.0&times;</option>
+              <option value="1.5">1.5&times;</option>
+              <option value="2">2.0&times;</option>
+            </select>
+            <select id="preview-zoom-select" class="tb-select" title="Preview Zoom" aria-label="Preview zoom">
+              <option value="fit" selected>Fit</option>
+              <option value="0.5">50%</option>
+              <option value="0.75">75%</option>
+              <option value="1">100%</option>
+              <option value="1.5">150%</option>
+            </select>
+            <button id="btn-fullscreen" class="btn-transport" type="button" title="Toggle Fullscreen">&#9974;</button>
           </div>
         </div>
-
-        <!-- CapCut-Style Multi-Track Timeline -->
-        <section class="timeline-dock" aria-label="Multi-Track Timeline">
-          <div class="tl-toolbar">
-            <div class="tl-actions">
-              <button id="btn-tl-split" class="tl-btn" type="button" title="Split clip at playhead (S)">&#9986; Split</button>
-              <button id="btn-tl-dup" class="tl-btn" type="button" title="Duplicate selected clip">&#10697; Duplicate</button>
-              <button id="btn-tl-left" class="tl-btn" type="button" title="Move clip earlier">&#8592;</button>
-              <button id="btn-tl-right" class="tl-btn" type="button" title="Move clip later">&#8594;</button>
-              <button id="btn-tl-delete" class="tl-btn danger" type="button" title="Delete selected clip (Del)">&#128465; Delete</button>
-              <label class="ripple-toggle" title="Close gap automatically when deleting on V1">
-                <input id="chk-ripple" type="checkbox" checked>
-                <span>Ripple</span>
-              </label>
-            </div>
-            <div class="tl-zoom">
-              <span>Zoom</span>
-              <input id="sl-tl-zoom" type="range" min="32" max="240" step="4" value="96">
-              <span id="out-tl-zoom" class="mono">96px</span>
-            </div>
-          </div>
-
-          <div class="tl-body">
-            <div class="tl-headers">
-              <div class="tl-ruler-corner">TRACKS</div>
-              <div class="tl-track-hdr"><span>V1 Main</span><button class="hdr-btn" data-toggle-hide="video_main" type="button" title="Hide/Show">&#128065;</button></div>
-              <div class="tl-track-hdr"><span>V2 PIP</span><button class="hdr-btn" data-toggle-hide="video_overlay" type="button" title="Hide/Show">&#128065;</button></div>
-              <div class="tl-track-hdr"><span>FX Grade</span><button class="hdr-btn" data-toggle-hide="effect_adj" type="button" title="Hide/Show">&#128065;</button></div>
-              <div class="tl-track-hdr"><span>T1 Text</span><button class="hdr-btn" data-toggle-hide="text_overlay" type="button" title="Hide/Show">&#128065;</button></div>
-              <div class="tl-track-hdr"><span>A1 Audio</span><button class="hdr-btn" data-toggle-mute="audio_main" type="button" title="Mute/Unmute">&#128266;</button></div>
-            </div>
-
-            <div id="tl-scroll" class="tl-scroll">
-              <div id="tl-ruler" class="tl-ruler"></div>
-              <div id="tl-tracks" class="tl-tracks"></div>
-              <div id="tl-playhead" class="tl-playhead"><div class="tl-playhead-cap"></div></div>
-            </div>
-          </div>
-        </section>
       </section>
 
-      <!-- Right Inspector Dock (6 Pro Tabs) -->
-      <aside class="control-dock">
-        <div class="sample-box">
-          <div class="section-label">
-            <span>Media Library &bull; Demo Clips</span>
-            <span id="sample-hint">Click to append</span>
-          </div>
-          <div id="sample-strip" class="sample-strip"></div>
-        </div>
+      <div id="splitter-right" class="splitter-v" role="separator" aria-orientation="vertical"></div>
 
+      <!-- Right Panel: Context-Aware Inspector -->
+      <aside class="control-dock" aria-label="Inspector Panel">
         <div id="dock-tabs" class="dock-tabs six-tabs" role="tablist">
-          <button class="dock-tab active" type="button" data-tab="clip">Clip</button>
-          <button class="dock-tab" type="button" data-tab="beauty">Beauty</button>
+          <button class="dock-tab active" type="button" data-tab="clip">Basic</button>
           <button class="dock-tab" type="button" data-tab="color">Color</button>
-          <button class="dock-tab" type="button" data-tab="ai">AI Erase</button>
+          <button class="dock-tab" type="button" data-tab="beauty">Retouch</button>
+          <button class="dock-tab" type="button" data-tab="ai">AI FX</button>
           <button class="dock-tab" type="button" data-tab="audio">Audio</button>
           <button class="dock-tab" type="button" data-tab="export">Export</button>
         </div>
 
         <div class="dock-scroll">
-          <!-- TAB 1: CLIP / TRANSFORM / TRANSITION / TEXT -->
+          <!-- TAB 1: BASIC / PROJECT / TEXT -->
           <div id="tab-clip" class="tab-pane">
             <div class="section-label">
-              <span id="selected-clip-title">No Clip Selected</span>
-              <span id="selected-clip-kind" class="vip-tag">V1</span>
+              <span id="selected-clip-title">Project Settings</span>
+              <span id="selected-clip-kind" class="vip-tag">PROJ</span>
+            </div>
+
+            <div id="project-settings-pane" class="hidden">
+              <div class="form-row-compact">
+                <label for="input-canvas-bg">Canvas Background</label>
+                <input id="input-canvas-bg" type="color" value="#090A0D" style="height:26px;width:48px;background:none;border:none;">
+              </div>
+              <p class="ai-note">Select any clip on the Timeline to edit Transform, Blend Mode, Color, Retouch, or Audio.</p>
             </div>
 
             <div id="clip-video-controls">
@@ -198,150 +213,108 @@
                 <input id="sl-clip-speed" type="range" min="0.25" max="4" step="0.05" value="1">
               </div>
               <div class="control-row">
-                <div class="control-head"><label for="sl-clip-opacity">Opacity</label><div><output id="out-clip-opacity">100%</output><button class="mini-reset" type="button" data-reset="opacity">&#8634;</button></div></div>
+                <div class="control-head"><label for="sl-clip-opacity">Opacity</label><div class="ctrl-tools"><output id="out-clip-opacity" title="Click to type exact value">100%</output><button class="kf-btn" type="button" data-kf="opacity" title="Toggle Keyframe">&#9671;</button><button class="mini-reset" type="button" data-reset="opacity">&#8634;</button></div></div>
                 <input id="sl-clip-opacity" type="range" min="0" max="1" step="0.01" value="1">
               </div>
               <div class="control-row">
-                <div class="control-head"><label for="sl-clip-scale">Scale</label><div><output id="out-clip-scale">100%</output><button class="mini-reset" type="button" data-reset="scale">&#8634;</button></div></div>
+                <div class="control-head"><label for="sl-clip-scale">Scale</label><div class="ctrl-tools"><output id="out-clip-scale" title="Click to type exact value">100%</output><button class="kf-btn" type="button" data-kf="scale" title="Toggle Keyframe">&#9671;</button><button class="mini-reset" type="button" data-reset="scale">&#8634;</button></div></div>
                 <input id="sl-clip-scale" type="range" min="0.2" max="2.5" step="0.02" value="1">
               </div>
               <div class="control-row">
-                <div class="control-head"><label for="sl-clip-rot">Rotation</label><div><output id="out-clip-rot">0&deg;</output><button class="mini-reset" type="button" data-reset="rotation">&#8634;</button></div></div>
+                <div class="control-head"><label for="sl-clip-rot">Rotation</label><div class="ctrl-tools"><output id="out-clip-rot" title="Click to type exact value">0&deg;</output><button class="kf-btn" type="button" data-kf="rotation" title="Toggle Keyframe">&#9671;</button><button class="mini-reset" type="button" data-reset="rotation">&#8634;</button></div></div>
                 <input id="sl-clip-rot" type="range" min="-180" max="180" step="1" value="0">
               </div>
               <div class="control-row">
-                <div class="control-head"><label for="sl-clip-posx">Position X</label><div><output id="out-clip-posx">0%</output><button class="mini-reset" type="button" data-reset="posX">&#8634;</button></div></div>
+                <div class="control-head"><label for="sl-clip-posx">Position X</label><div class="ctrl-tools"><output id="out-clip-posx" title="Click to type exact value">0%</output><button class="kf-btn" type="button" data-kf="posX" title="Toggle Keyframe">&#9671;</button><button class="mini-reset" type="button" data-reset="posX">&#8634;</button></div></div>
                 <input id="sl-clip-posx" type="range" min="-0.6" max="0.6" step="0.01" value="0">
               </div>
               <div class="control-row">
-                <div class="control-head"><label for="sl-clip-posy">Position Y</label><div><output id="out-clip-posy">0%</output><button class="mini-reset" type="button" data-reset="posY">&#8634;</button></div></div>
+                <div class="control-head"><label for="sl-clip-posy">Position Y</label><div class="ctrl-tools"><output id="out-clip-posy" title="Click to type exact value">0%</output><button class="kf-btn" type="button" data-kf="posY" title="Toggle Keyframe">&#9671;</button><button class="mini-reset" type="button" data-reset="posY">&#8634;</button></div></div>
                 <input id="sl-clip-posy" type="range" min="-0.6" max="0.6" step="0.01" value="0">
               </div>
-              <div class="btn-row-2">
-                <button id="btn-flip-h" class="btn-ghost" type="button">Flip Horizontal</button>
-                <button id="btn-flip-v" class="btn-ghost" type="button">Flip Vertical</button>
+              <div class="control-row">
+                <div class="control-head"><label for="sl-clip-crop">Crop</label><div><output id="out-clip-crop">0%</output><button class="mini-reset" type="button" data-reset="crop">&#8634;</button></div></div>
+                <input id="sl-clip-crop" type="range" min="0" max="0.32" step="0.01" value="0">
               </div>
-              <div class="form-row-compact" style="margin-top:8px;">
+              <div class="btn-row-2">
+                <button id="btn-flip-h" class="btn-ghost" type="button">Flip H</button>
+                <button id="btn-flip-v" class="btn-ghost" type="button">Flip V</button>
+              </div>
+              <div class="form-row-compact" style="margin-top:4px;">
+                <label for="select-blend-mode">Blend Mode</label>
+                <select id="select-blend-mode" class="compact-select">
+                  <option value="normal">Normal</option>
+                  <option value="screen">Screen</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="overlay">Overlay</option>
+                </select>
+              </div>
+              <div class="form-row-compact">
                 <label for="select-transition">Transition In</label>
                 <select id="select-transition" class="compact-select">
-                  <option value="none">None (Hard Cut)</option>
+                  <option value="none">Hard Cut</option>
                   <option value="crossfade">Crossfade</option>
                   <option value="wipe">Cinema Wipe</option>
                   <option value="zoom">Zoom Snap</option>
                   <option value="flash">White Flash</option>
                 </select>
               </div>
-              <div class="control-row">
-                <div class="control-head"><label for="sl-clip-crop">Edge Crop</label><div><output id="out-clip-crop">0%</output><button class="mini-reset" type="button" data-reset="crop">&#8634;</button></div></div>
-                <input id="sl-clip-crop" type="range" min="0" max="0.32" step="0.01" value="0">
+              <div class="form-row-compact">
+                <label for="select-clip-anim">Animation In</label>
+                <select id="select-clip-anim" class="compact-select">
+                  <option value="none">None</option>
+                  <option value="fade">Fade In</option>
+                  <option value="pop">Zoom Pop</option>
+                  <option value="slide_up">Slide Up</option>
+                </select>
               </div>
-              <button id="btn-extract-audio" class="btn-accent-outline" type="button" style="width:100%;margin-top:6px;">
-                &#9835; Extract Audio to Track A1
+              <button id="btn-extract-audio" class="btn-accent-outline" type="button" style="width:100%;margin-top:4px;">
+                &#9835; Detach Audio to Track
               </button>
             </div>
 
             <div id="clip-text-controls" class="hidden">
               <div class="form-row-compact">
-                <label for="input-text-content">Text Content</label>
+                <label for="input-text-content">Content</label>
                 <input id="input-text-content" class="compact-input" type="text" value="Lumina Studio">
+              </div>
+              <div class="form-row-compact">
+                <label for="select-text-font">Font</label>
+                <select id="select-text-font" class="compact-select">
+                  <option value="Inter, sans-serif">Inter (Modern)</option>
+                  <option value="Georgia, serif">Georgia (Editorial)</option>
+                  <option value="'JetBrains Mono', monospace">Mono (Cinema)</option>
+                  <option value="Impact, sans-serif">Impact (Bold Hook)</option>
+                </select>
               </div>
               <div class="control-row">
                 <div class="control-head"><label for="sl-text-size">Font Size</label><output id="out-text-size">46px</output></div>
                 <input id="sl-text-size" type="range" min="18" max="120" step="1" value="46">
               </div>
               <div class="control-row">
-                <div class="control-head"><label for="sl-text-y">Vertical Position</label><output id="out-text-y">0%</output></div>
-                <input id="sl-text-y" type="range" min="-0.42" max="0.42" step="0.01" value="0">
+                <div class="control-head"><label for="sl-text-y">Vertical Y</label><output id="out-text-y">0%</output></div>
+                <input id="sl-text-y" type="range" min="-0.45" max="0.45" step="0.01" value="0">
               </div>
               <div class="form-row-compact">
-                <label for="input-text-color">Text Color</label>
-                <input id="input-text-color" type="color" value="#ffffff" style="height:30px;width:54px;background:none;border:none;">
+                <label for="input-text-color">Color</label>
+                <input id="input-text-color" type="color" value="#ffffff" style="height:28px;width:48px;background:none;border:none;">
               </div>
               <label class="toggle-row" for="chk-text-behind">
-                <div><span>Place Text Behind Subject</span><small>Uses live Auto Cutout mask</small></div>
+                <div><span>Text Behind Subject</span><small>Uses Auto Cutout mask</small></div>
                 <input id="chk-text-behind" type="checkbox">
               </label>
               <label class="toggle-row" for="chk-text-bg">
-                <div><span>Caption Pill Background</span><small>High-readability backdrop</small></div>
+                <div><span>Caption Pill Box</span><small>High-contrast backdrop</small></div>
                 <input id="chk-text-bg" type="checkbox">
               </label>
             </div>
           </div>
 
-          <!-- TAB 2: MEITU FACE & BODY AI RETOUCH -->
-          <div id="tab-beauty" class="tab-pane hidden">
-            <div class="section-label">
-              <span>Face Retouch (468-pt Tracking)</span>
-              <button id="btn-reset-beauty" class="btn-reset" type="button">Reset All</button>
-            </div>
-
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-smooth">Skin Smooth</label><div><output id="out-retouch-smooth">0%</output><button class="mini-reset" type="button" data-retouch-reset="skinSmooth">&#8634;</button></div></div>
-              <input id="sl-retouch-smooth" type="range" min="0" max="1" step="0.01" value="0">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-bright">Skin Brighten</label><div><output id="out-retouch-bright">0%</output><button class="mini-reset" type="button" data-retouch-reset="skinBrighten">&#8634;</button></div></div>
-              <input id="sl-retouch-bright" type="range" min="0" max="1" step="0.01" value="0">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-blemish">Blemish Clean</label><div><output id="out-retouch-blemish">0%</output><button class="mini-reset" type="button" data-retouch-reset="blemishClean">&#8634;</button></div></div>
-              <input id="sl-retouch-blemish" type="range" min="0" max="1" step="0.01" value="0">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-blush">Rosy Blush</label><div><output id="out-retouch-blush">0%</output><button class="mini-reset" type="button" data-retouch-reset="rosyBlush">&#8634;</button></div></div>
-              <input id="sl-retouch-blush" type="range" min="0" max="1" step="0.01" value="0">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-lip">Lip Tint</label><div><output id="out-retouch-lip">0%</output><button class="mini-reset" type="button" data-retouch-reset="lipTint">&#8634;</button></div></div>
-              <input id="sl-retouch-lip" type="range" min="0" max="1" step="0.01" value="0">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-teeth">Teeth Whiten</label><div><output id="out-retouch-teeth">0%</output><button class="mini-reset" type="button" data-retouch-reset="teethWhiten">&#8634;</button></div></div>
-              <input id="sl-retouch-teeth" type="range" min="0" max="1" step="0.01" value="0">
-            </div>
-
-            <div class="section-label" style="margin-top:8px;"><span>Face Sculpt (WebGL2 Mesh Warp)</span></div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-slim">Slim Face</label><div><output id="out-retouch-slim">0%</output><button class="mini-reset" type="button" data-retouch-reset="slimFace">&#8634;</button></div></div>
-              <input id="sl-retouch-slim" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-vline">V-Line Chin</label><div><output id="out-retouch-vline">0%</output><button class="mini-reset" type="button" data-retouch-reset="vLineChin">&#8634;</button></div></div>
-              <input id="sl-retouch-vline" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-eyes">Enlarge Eyes</label><div><output id="out-retouch-eyes">0%</output><button class="mini-reset" type="button" data-retouch-reset="enlargeEyes">&#8634;</button></div></div>
-              <input id="sl-retouch-eyes" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-nose">Slim Nose</label><div><output id="out-retouch-nose">0%</output><button class="mini-reset" type="button" data-retouch-reset="slimNose">&#8634;</button></div></div>
-              <input id="sl-retouch-nose" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-
-            <div class="section-label" style="margin-top:8px;"><span>Body Reshape (33-pt Pose Warp)</span></div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-legs">Long Legs</label><div><output id="out-retouch-legs">0%</output><button class="mini-reset" type="button" data-retouch-reset="longLegs">&#8634;</button></div></div>
-              <input id="sl-retouch-legs" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-waist">Slim Waist</label><div><output id="out-retouch-waist">0%</output><button class="mini-reset" type="button" data-retouch-reset="slimWaist">&#8634;</button></div></div>
-              <input id="sl-retouch-waist" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-retouch-shoulders">Narrow Shoulders</label><div><output id="out-retouch-shoulders">0%</output><button class="mini-reset" type="button" data-retouch-reset="narrowShoulders">&#8634;</button></div></div>
-              <input id="sl-retouch-shoulders" type="range" min="0" max="1" step="0.01" value="0" class="brass-range">
-            </div>
-          </div>
-
-          <!-- TAB 3: COLOR GRADING, PRESETS & LUTs -->
+          <!-- TAB 2: COLOR -->
           <div id="tab-color" class="tab-pane hidden">
-            <div class="section-label">
-              <span>12 Viral Internet Looks</span>
-              <button id="btn-reset" class="btn-reset" type="button">Reset</button>
-            </div>
+            <div class="section-label"><span>12 Viral Looks</span><button id="btn-reset" class="btn-reset" type="button">Reset</button></div>
             <div id="viral-preset-grid" class="viral-preset-grid"></div>
-
-            <div class="section-label" style="margin-top:8px;"><span>Per-Clip Cinema LUT</span></div>
+            <div class="section-label" style="margin-top:6px;"><span>Cinema LUT</span></div>
             <div id="lut-grid" class="chip-grid">
               <button class="preset-chip active" type="button" data-lut="none"><span>None</span><span class="preset-dot" style="background:#6b7280"></span></button>
               <button class="preset-chip" type="button" data-lut="teal_orange"><span>Teal &amp; Orange</span><span class="preset-dot" style="background:linear-gradient(135deg,#0ea5e9,#f97316)"></span></button>
@@ -350,257 +323,208 @@
               <button class="preset-chip" type="button" data-lut="golden_vlog"><span>Golden Vlog</span><span class="preset-dot" style="background:linear-gradient(135deg,#f59e0b,#fde68a)"></span></button>
               <button class="preset-chip" type="button" data-lut="noir_bw"><span>Cinema Noir</span><span class="preset-dot" style="background:linear-gradient(135deg,#111827,#e5e7eb)"></span></button>
             </div>
-
-            <div class="control-row">
-              <div class="control-head"><label for="sl-shadow">Shadow Rescue</label><div><output id="out-shadow">45%</output><button class="mini-reset" type="button" data-color-reset="shadowLift">&#8634;</button></div></div>
-              <input id="sl-shadow" type="range" min="0" max="1" step="0.01" value="0.45">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-exposure">Exposure</label><div><output id="out-exposure">+0.08 EV</output><button class="mini-reset" type="button" data-color-reset="exposure">&#8634;</button></div></div>
-              <input id="sl-exposure" type="range" min="-1.5" max="1.5" step="0.02" value="0.08">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-contrast">Contrast</label><div><output id="out-contrast">+14%</output><button class="mini-reset" type="button" data-color-reset="contrast">&#8634;</button></div></div>
-              <input id="sl-contrast" type="range" min="-0.5" max="0.8" step="0.01" value="0.14">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-saturation">Saturation</label><div><output id="out-saturation">+10%</output><button class="mini-reset" type="button" data-color-reset="saturation">&#8634;</button></div></div>
-              <input id="sl-saturation" type="range" min="-0.8" max="0.8" step="0.01" value="0.10">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-warmth">Warmth / Temp</label><div><output id="out-warmth">+4%</output><button class="mini-reset" type="button" data-color-reset="warmth">&#8634;</button></div></div>
-              <input id="sl-warmth" type="range" min="-0.8" max="0.8" step="0.01" value="0.04">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-clarity">Clarity</label><div><output id="out-clarity">22%</output><button class="mini-reset" type="button" data-color-reset="clarity">&#8634;</button></div></div>
-              <input id="sl-clarity" type="range" min="0" max="1" step="0.01" value="0.22">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-ocr-crisp">HD Detail Sharpen</label><div><output id="out-ocr-crisp">10%</output><button class="mini-reset" type="button" data-color-reset="ocrCrisp">&#8634;</button></div></div>
-              <input id="sl-ocr-crisp" type="range" min="0" max="1" step="0.01" value="0.10">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-halation">35mm Halation Glow</label><div><output id="out-halation">20%</output><button class="mini-reset" type="button" data-color-reset="halation">&#8634;</button></div></div>
-              <input id="sl-halation" type="range" min="0" max="1" step="0.01" value="0.20" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-spotlight">Key Spotlight Orb</label><div><output id="out-spotlight">15%</output><button class="mini-reset" type="button" data-color-reset="spotlight">&#8634;</button></div></div>
-              <input id="sl-spotlight" type="range" min="0" max="1" step="0.01" value="0.15" class="brass-range">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-grain">Film Grain</label><div><output id="out-grain">6%</output><button class="mini-reset" type="button" data-color-reset="grain">&#8634;</button></div></div>
-              <input id="sl-grain" type="range" min="0" max="0.6" step="0.01" value="0.06" class="brass-range">
-            </div>
+            <div class="control-row"><div class="control-head"><label for="sl-shadow">Shadow Rescue</label><div><output id="out-shadow">45%</output><button class="mini-reset" type="button" data-color-reset="shadowLift">&#8634;</button></div></div><input id="sl-shadow" type="range" min="0" max="1" step="0.01" value="0.45"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-exposure">Exposure</label><div><output id="out-exposure">+0.08 EV</output><button class="mini-reset" type="button" data-color-reset="exposure">&#8634;</button></div></div><input id="sl-exposure" type="range" min="-1.5" max="1.5" step="0.02" value="0.08"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-contrast">Contrast</label><div><output id="out-contrast">+14%</output><button class="mini-reset" type="button" data-color-reset="contrast">&#8634;</button></div></div><input id="sl-contrast" type="range" min="-0.5" max="0.8" step="0.01" value="0.14"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-saturation">Saturation</label><div><output id="out-saturation">+10%</output><button class="mini-reset" type="button" data-color-reset="saturation">&#8634;</button></div></div><input id="sl-saturation" type="range" min="-0.8" max="0.8" step="0.01" value="0.10"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-warmth">Temperature</label><div><output id="out-warmth">+4%</output><button class="mini-reset" type="button" data-color-reset="warmth">&#8634;</button></div></div><input id="sl-warmth" type="range" min="-0.8" max="0.8" step="0.01" value="0.04"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-clarity">Clarity</label><div><output id="out-clarity">22%</output><button class="mini-reset" type="button" data-color-reset="clarity">&#8634;</button></div></div><input id="sl-clarity" type="range" min="0" max="1" step="0.01" value="0.22"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-ocr-crisp">HD Sharpen</label><div><output id="out-ocr-crisp">10%</output><button class="mini-reset" type="button" data-color-reset="ocrCrisp">&#8634;</button></div></div><input id="sl-ocr-crisp" type="range" min="0" max="1" step="0.01" value="0.10"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-halation">35mm Halation</label><div><output id="out-halation">20%</output><button class="mini-reset" type="button" data-color-reset="halation">&#8634;</button></div></div><input id="sl-halation" type="range" min="0" max="1" step="0.01" value="0.20"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-spotlight">Key Spotlight</label><div><output id="out-spotlight">15%</output><button class="mini-reset" type="button" data-color-reset="spotlight">&#8634;</button></div></div><input id="sl-spotlight" type="range" min="0" max="1" step="0.01" value="0.15"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-grain">Film Grain</label><div><output id="out-grain">6%</output><button class="mini-reset" type="button" data-color-reset="grain">&#8634;</button></div></div><input id="sl-grain" type="range" min="0" max="0.6" step="0.01" value="0.06"></div>
           </div>
 
-          <!-- TAB 4: AI OBJECT REMOVAL & AUTO CUTOUT -->
+          <!-- TAB 3: MEITU RETOUCH -->
+          <div id="tab-beauty" class="tab-pane hidden">
+            <div class="section-label"><span>Face Retouch (468 pts)</span><button id="btn-reset-beauty" class="btn-reset" type="button">Reset</button></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-smooth">Skin Smooth</label><div><output id="out-retouch-smooth">0%</output><button class="mini-reset" type="button" data-retouch-reset="skinSmooth">&#8634;</button></div></div><input id="sl-retouch-smooth" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-bright">Skin Brighten</label><div><output id="out-retouch-bright">0%</output><button class="mini-reset" type="button" data-retouch-reset="skinBrighten">&#8634;</button></div></div><input id="sl-retouch-bright" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-blemish">Blemish Clean</label><div><output id="out-retouch-blemish">0%</output><button class="mini-reset" type="button" data-retouch-reset="blemishClean">&#8634;</button></div></div><input id="sl-retouch-blemish" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-blush">Rosy Blush</label><div><output id="out-retouch-blush">0%</output><button class="mini-reset" type="button" data-retouch-reset="rosyBlush">&#8634;</button></div></div><input id="sl-retouch-blush" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-lip">Lip Tint</label><div><output id="out-retouch-lip">0%</output><button class="mini-reset" type="button" data-retouch-reset="lipTint">&#8634;</button></div></div><input id="sl-retouch-lip" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-teeth">Teeth Whiten</label><div><output id="out-retouch-teeth">0%</output><button class="mini-reset" type="button" data-retouch-reset="teethWhiten">&#8634;</button></div></div><input id="sl-retouch-teeth" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="section-label" style="margin-top:6px;"><span>Face &amp; Body Warp</span></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-slim">Slim Face</label><div><output id="out-retouch-slim">0%</output><button class="mini-reset" type="button" data-retouch-reset="slimFace">&#8634;</button></div></div><input id="sl-retouch-slim" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-vline">V-Line Chin</label><div><output id="out-retouch-vline">0%</output><button class="mini-reset" type="button" data-retouch-reset="vLineChin">&#8634;</button></div></div><input id="sl-retouch-vline" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-eyes">Enlarge Eyes</label><div><output id="out-retouch-eyes">0%</output><button class="mini-reset" type="button" data-retouch-reset="enlargeEyes">&#8634;</button></div></div><input id="sl-retouch-eyes" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-nose">Slim Nose</label><div><output id="out-retouch-nose">0%</output><button class="mini-reset" type="button" data-retouch-reset="slimNose">&#8634;</button></div></div><input id="sl-retouch-nose" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-legs">Long Legs</label><div><output id="out-retouch-legs">0%</output><button class="mini-reset" type="button" data-retouch-reset="longLegs">&#8634;</button></div></div><input id="sl-retouch-legs" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-waist">Slim Waist</label><div><output id="out-retouch-waist">0%</output><button class="mini-reset" type="button" data-retouch-reset="slimWaist">&#8634;</button></div></div><input id="sl-retouch-waist" type="range" min="0" max="1" step="0.01" value="0"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-retouch-shoulders">Narrow Shoulders</label><div><output id="out-retouch-shoulders">0%</output><button class="mini-reset" type="button" data-retouch-reset="narrowShoulders">&#8634;</button></div></div><input id="sl-retouch-shoulders" type="range" min="0" max="1" step="0.01" value="0"></div>
+          </div>
+
+          <!-- TAB 4: AI OBJECT ERASE & CUTOUT -->
           <div id="tab-ai" class="tab-pane hidden">
-            <div class="section-label">
-              <span>AI Object Removal (Mask + Flow Tracking)</span>
-              <span class="vip-tag">LIVE</span>
-            </div>
+            <div class="section-label"><span>AI Object Removal</span><span class="vip-tag">FLOW</span></div>
             <label class="toggle-row" for="chk-mask-active">
-              <div><span>Enable Mask Overlay on Preview</span><small>Paint or click objects to erase</small></div>
+              <div><span>Enable Mask Overlay</span><small>Brush or click object on frame</small></div>
               <input id="chk-mask-active" type="checkbox">
             </label>
-
             <div class="mask-mode-row">
               <button class="seg-btn active" type="button" data-mask-mode="brush">Brush</button>
               <button class="seg-btn" type="button" data-mask-mode="erase">Eraser</button>
-              <button class="seg-btn" type="button" data-mask-mode="smart">Click Select</button>
+              <button class="seg-btn" type="button" data-mask-mode="smart">Smart</button>
             </div>
-
-            <div class="control-row">
-              <div class="control-head"><label for="sl-brush-size">Brush Size</label><output id="out-brush-size">32px</output></div>
-              <input id="sl-brush-size" type="range" min="8" max="110" step="2" value="32">
-            </div>
-
+            <div class="control-row"><div class="control-head"><label for="sl-brush-size">Brush Size</label><output id="out-brush-size">32px</output></div><input id="sl-brush-size" type="range" min="8" max="110" step="2" value="32"></div>
             <div class="btn-row-2">
-              <button id="btn-mask-undo" class="btn-ghost" type="button">Undo Stroke</button>
-              <button id="btn-mask-clear" class="btn-ghost" type="button">Clear Mask</button>
+              <button id="btn-mask-undo" class="btn-ghost" type="button">Undo</button>
+              <button id="btn-mask-clear" class="btn-ghost" type="button">Clear</button>
             </div>
+            <button id="btn-run-inpaint" class="btn-export-free" type="button" style="width:100%;">Remove Object (Tracked AI)</button>
 
-            <button id="btn-run-inpaint" class="btn-export-free" type="button" style="width:100%;margin-top:8px;">
-              Remove Object from Clip (Tracked AI)
-            </button>
-
-            <div class="section-label" style="margin-top:14px;"><span>Auto Cutout &amp; Background Removal</span></div>
+            <div class="section-label" style="margin-top:8px;"><span>Auto Cutout &amp; BG</span></div>
             <label class="toggle-row" for="chk-live-cutout">
-              <div><span>Real-Time Preview Cutout</span><small>MediaPipe live subject segmentation</small></div>
+              <div><span>Live Preview Cutout</span><small>MediaPipe segmenter</small></div>
               <input id="chk-live-cutout" type="checkbox">
             </label>
             <div class="form-row-compact">
-              <label for="select-cutout-bg">Background Mode</label>
+              <label for="select-cutout-bg">Backdrop</label>
               <select id="select-cutout-bg" class="compact-select">
-                <option value="blur">DSLR Blur Backdrop</option>
-                <option value="gradient">Cinema Ruby Gradient</option>
+                <option value="blur">Blur Backdrop</option>
+                <option value="gradient">Studio Gradient</option>
                 <option value="solid">Solid Color</option>
               </select>
             </div>
             <div class="form-row-compact">
-              <label for="input-cutout-color">Solid BG Color</label>
-              <input id="input-cutout-color" type="color" value="#0e0b16" style="height:28px;width:54px;background:none;border:none;">
+              <label for="input-cutout-color">Color</label>
+              <input id="input-cutout-color" type="color" value="#0e0b16" style="height:26px;width:48px;background:none;border:none;">
             </div>
-            <button id="btn-run-cutout" class="btn-accent-outline" type="button" style="width:100%;margin-top:6px;">
-              Bake Cutout Clip (Server FFmpeg MP4)
-            </button>
-            <p class="ai-note" id="ai-provider-note">Engine: Local OpenCV Farneback + GrabCut + FFmpeg H.264. Optional cloud keys read from <code>.env</code>.</p>
+            <button id="btn-run-cutout" class="btn-accent-outline" type="button" style="width:100%;">Bake Cutout Clip (MP4)</button>
+            <p class="ai-note" id="ai-provider-note">Engine: Local OpenCV + FFmpeg H.264</p>
           </div>
 
-          <!-- TAB 5: MULTI-TRACK AUDIO ENGINE -->
+          <!-- TAB 5: AUDIO -->
           <div id="tab-audio" class="tab-pane hidden">
-            <div class="section-label">
-              <span>Music Library &amp; Waveforms</span>
-              <button id="btn-upload-audio" class="btn-reset" type="button">+ Upload</button>
-            </div>
-            <div id="bgm-library-list" class="bgm-list"></div>
-
-            <div class="section-label" style="margin-top:10px;"><span>Selected Audio Clip Controls</span></div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-aud-vol">Clip Volume</label><output id="out-aud-vol">100%</output></div>
-              <input id="sl-aud-vol" type="range" min="0" max="2" step="0.02" value="1">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-aud-fadein">Fade In</label><output id="out-aud-fadein">0.25s</output></div>
-              <input id="sl-aud-fadein" type="range" min="0" max="3" step="0.05" value="0.25">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-aud-fadeout">Fade Out</label><output id="out-aud-fadeout">0.50s</output></div>
-              <input id="sl-aud-fadeout" type="range" min="0" max="3" step="0.05" value="0.5">
-            </div>
-            <button id="btn-aud-mute" class="btn-ghost" type="button" style="width:100%;justify-content:center;">Mute / Unmute Selected Clip</button>
-
-            <div class="section-label" style="margin-top:12px;"><span>Master Voice Cleanup Chain</span></div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-voice-clean">Voice Denoise &amp; Level</label><output id="out-voice-clean">55%</output></div>
-              <input id="sl-voice-clean" type="range" min="0" max="1" step="0.01" value="0.55">
-            </div>
-            <div class="control-row">
-              <div class="control-head"><label for="sl-voice-boost">Voice Clarity Boost</label><output id="out-voice-boost">40%</output></div>
-              <input id="sl-voice-boost" type="range" min="0" max="1" step="0.01" value="0.40">
-            </div>
+            <div class="section-label"><span>Selected Audio Clip</span></div>
+            <div class="control-row"><div class="control-head"><label for="sl-aud-vol">Volume</label><div class="ctrl-tools"><output id="out-aud-vol" title="Click to type exact value">100%</output><button class="kf-btn" type="button" data-kf="volume" title="Toggle Keyframe">&#9671;</button></div></div><input id="sl-aud-vol" type="range" min="0" max="2" step="0.02" value="1"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-aud-fadein">Fade In</label><output id="out-aud-fadein">0.20s</output></div><input id="sl-aud-fadein" type="range" min="0" max="3" step="0.05" value="0.20"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-aud-fadeout">Fade Out</label><output id="out-aud-fadeout">0.35s</output></div><input id="sl-aud-fadeout" type="range" min="0" max="3" step="0.05" value="0.35"></div>
+            <button id="btn-aud-mute" class="btn-ghost" type="button" style="width:100%;">Mute / Unmute Clip</button>
+            <div class="section-label" style="margin-top:8px;"><span>Master Voice Enhance</span></div>
+            <div class="control-row"><div class="control-head"><label for="sl-voice-clean">Denoise &amp; Level</label><output id="out-voice-clean">55%</output></div><input id="sl-voice-clean" type="range" min="0" max="1" step="0.01" value="0.55"></div>
+            <div class="control-row"><div class="control-head"><label for="sl-voice-boost">Clarity Boost</label><output id="out-voice-boost">40%</output></div><input id="sl-voice-boost" type="range" min="0" max="1" step="0.01" value="0.40"></div>
             <label class="toggle-row" for="chk-studio-audio">
-              <div><span>Studio Space Reverb</span><small>Warm vocal depth</small></div>
+              <div><span>Studio Reverb</span><small>Subtle room depth</small></div>
               <input id="chk-studio-audio" type="checkbox">
             </label>
           </div>
 
-          <!-- TAB 6: EXPORT PIPELINE -->
+          <!-- TAB 6: EXPORT -->
           <div id="tab-export" class="tab-pane hidden">
-            <div class="section-label">
-              <span>Canvas Ratio &amp; Social Framing</span>
-              <span id="mp-live-readout" class="mono accent-text">&mdash;</span>
-            </div>
+            <div class="section-label"><span>Canvas Ratio</span><span id="mp-live-readout" class="mono accent-text">&mdash;</span></div>
             <div id="aspect-grid" class="chip-grid"></div>
-
-            <div class="form-row-compact">
-              <label for="select-frame-style">Social Border Frame</label>
-              <select id="select-frame-style" class="compact-select"></select>
-            </div>
-
+            <div class="form-row-compact"><label for="select-frame-style">Frame Style</label><select id="select-frame-style" class="compact-select"></select></div>
             <div class="format-row-3">
-              <div>
-                <label for="select-export-res">Resolution</label>
-                <select id="select-export-res" class="compact-select">
-                  <option value="720p">720p HD</option>
-                  <option value="1080p" selected>1080p FHD</option>
-                  <option value="4k">4K UHD &#9733;</option>
-                </select>
-              </div>
-              <div>
-                <label for="select-export-fps">FPS</label>
-                <select id="select-export-fps" class="compact-select">
-                  <option value="30" selected>30 fps</option>
-                  <option value="60">60 fps &#9733;</option>
-                </select>
-              </div>
-              <div>
-                <label for="select-export-bitrate">Mbps</label>
-                <select id="select-export-bitrate" class="compact-select">
-                  <option value="6">6</option>
-                  <option value="10" selected>10</option>
-                  <option value="18">18 &#9733;</option>
-                </select>
-              </div>
+              <div><label for="select-export-res">Res</label><select id="select-export-res" class="compact-select"><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K ★</option></select></div>
+              <div><label for="select-export-fps">FPS</label><select id="select-export-fps" class="compact-select"><option value="30" selected>30</option><option value="60">60 ★</option></select></div>
+              <div><label for="select-export-bitrate">Mbps</label><select id="select-export-bitrate" class="compact-select"><option value="6">6</option><option value="10" selected>10</option><option value="18">18 ★</option></select></div>
             </div>
-
-            <div class="form-row-compact">
-              <label for="select-video-format">Output Container</label>
-              <select id="select-video-format" class="compact-select">
-                <option value="mp4_studio" selected>MP4 Studio (FFmpeg H.264/AAC)</option>
-                <option value="auto">Auto Fast (Browser)</option>
-                <option value="webm_vp9">WebM VP9</option>
-                <option value="webm_vp8">WebM VP8</option>
-              </select>
-            </div>
-
-            <button id="btn-grab-frame" class="btn-ghost" type="button" style="width:100%;justify-content:center;margin-top:6px;">
-              Grab Current Frame Snapshot (.png)
-            </button>
+            <div class="form-row-compact"><label for="select-video-format">Format</label><select id="select-video-format" class="compact-select"><option value="mp4_studio" selected>MP4 Studio (FFmpeg)</option><option value="auto">Auto Fast</option><option value="webm_vp9">WebM VP9</option><option value="webm_vp8">WebM VP8</option></select></div>
+            <button id="btn-grab-frame" class="btn-ghost" type="button" style="width:100%;">Save Current Frame (.png)</button>
           </div>
         </div>
 
         <div class="export-footer">
-          <button id="btn-export-free" class="btn-export-free" type="button">
-            Export Clean HD (1080p) &mdash; Free ($0)
-          </button>
-          <button id="btn-export-vip" class="btn-export-vip" type="button">
-            <span id="export-vip-text">Export 4K Cinema Master (60fps) &mdash; $1.99 Lifetime</span>
-          </button>
+          <button id="btn-export-free" class="btn-export-free" type="button">Export Clean HD &mdash; Free</button>
+          <button id="btn-export-vip" class="btn-export-vip" type="button"><span id="export-vip-text">Export 4K Master &mdash; $1.99 VIP</span></button>
         </div>
       </aside>
-    </main>
+    </div>
+
+    <div id="splitter-bottom" class="splitter-h" role="separator" aria-orientation="horizontal"></div>
+
+    <!-- ── 3. BOTTOM PRO MULTI-TRACK TIMELINE ────────────────────── -->
+    <section class="timeline-dock" aria-label="Multi-Track Timeline">
+      <div class="tl-toolbar">
+        <div class="tl-actions">
+          <button id="btn-tool-select" class="tl-btn active" type="button" title="Select Tool (V)">Select (V)</button>
+          <button id="btn-tl-split" class="tl-btn" type="button" title="Split at Playhead (S / Ctrl+B)">&#9986; Split (S)</button>
+          <button id="btn-tl-dup" class="tl-btn" type="button" title="Duplicate Clip">Dup</button>
+          <button id="btn-tl-left" class="tl-btn" type="button" title="Shift Earlier">&#8592;</button>
+          <button id="btn-tl-right" class="tl-btn" type="button" title="Shift Later">&#8594;</button>
+          <button id="btn-tl-delete" class="tl-btn danger" type="button" title="Delete (Del)">Delete</button>
+          <label class="ripple-toggle"><input id="chk-ripple" type="checkbox" checked><span>Ripple</span></label>
+          <label class="ripple-toggle"><input id="chk-snap" type="checkbox" checked><span>Snap</span></label>
+          <button id="btn-add-marker" class="tl-btn" type="button" title="Add Marker at Playhead (M)">+ Marker</button>
+          <button id="btn-rec-vo" class="tl-btn" type="button" title="Record Voiceover onto Timeline">&#9679; Voiceover</button>
+        </div>
+        <div class="tl-zoom">
+          <button id="btn-tl-fit" class="tl-btn" type="button">Fit</button>
+          <input id="sl-tl-zoom" type="range" min="24" max="280" step="4" value="96">
+          <span id="out-tl-zoom" class="mono">96px</span>
+        </div>
+      </div>
+
+      <div class="tl-body">
+        <div id="tl-headers" class="tl-headers"></div>
+        <div id="tl-scroll" class="tl-scroll">
+          <div id="tl-ruler" class="tl-ruler"></div>
+          <div id="tl-tracks" class="tl-tracks"></div>
+          <div id="tl-snap-guide" class="tl-snap-guide hidden"></div>
+          <div id="tl-playhead" class="tl-playhead"><div class="tl-playhead-cap"></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Right-Click Context Menu & Transition Seam Popover -->
+  <div id="ctx-menu" class="ctx-menu hidden" role="menu"></div>
+  <div id="trans-popover" class="trans-popover hidden" role="dialog"></div>
+
+  <!-- Hotkeys Reference Modal -->
+  <div id="hotkeys-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><div class="modal-eyebrow">Pro Shortcuts</div><h3>Keyboard Hotkeys</h3></div>
+        <button id="close-hotkeys" class="modal-close" type="button">&times;</button>
+      </div>
+      <div class="modal-body hotkey-list">
+        <div class="hotkey-row"><span>Play / Pause</span><kbd>Space</kbd></div>
+        <div class="hotkey-row"><span>Split at Playhead</span><kbd>S / Ctrl+B</kbd></div>
+        <div class="hotkey-row"><span>Delete Selected Clip</span><kbd>Del / Backspace</kbd></div>
+        <div class="hotkey-row"><span>Undo / Redo</span><kbd>Ctrl+Z / Ctrl+Y</kbd></div>
+        <div class="hotkey-row"><span>Copy / Paste Clip</span><kbd>Ctrl+C / Ctrl+V</kbd></div>
+        <div class="hotkey-row"><span>Frame Step Back / Forward</span><kbd>← / →</kbd></div>
+        <div class="hotkey-row"><span>Add Marker</span><kbd>M</kbd></div>
+        <div class="hotkey-row"><span>Zoom Timeline</span><kbd>+ / -</kbd></div>
+      </div>
+    </div>
   </div>
 
   <!-- Shared Lifetime VIP Checkout Modal -->
   <div id="checkout-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
     <div class="modal-card">
       <div class="modal-head">
-        <div>
-          <div class="modal-eyebrow">3-in-1 Lifetime License</div>
-          <h3 id="checkout-title">Unlock Photo 4K + Vocal 24-Bit + Video 4K</h3>
-        </div>
-        <button id="close-checkout" class="modal-close" type="button" aria-label="Close">&times;</button>
+        <div><div class="modal-eyebrow">3-in-1 Lifetime License</div><h3 id="checkout-title">Unlock Photo 4K + Vocal 24-Bit + Video 4K</h3></div>
+        <button id="close-checkout" class="modal-close" type="button">&times;</button>
       </div>
       <div class="modal-body">
         <div class="compare-grid">
-          <div class="cmp-box muted">
-            <span class="cmp-label">Other Apps</span>
-            <strong>$29.97/wk</strong>
-            <span class="cmp-note">3 separate subscriptions</span>
-          </div>
-          <div class="cmp-box active">
-            <span class="cmp-label">Lumina Studio VIP</span>
-            <strong>$1.99 once</strong>
-            <span class="cmp-note">Own forever &bull; All 3 apps</span>
-          </div>
+          <div class="cmp-box muted"><span class="cmp-label">Other Apps</span><strong>$29.97/wk</strong><span class="cmp-note">3 separate subs</span></div>
+          <div class="cmp-box active"><span class="cmp-label">Lumina Studio VIP</span><strong>$1.99 once</strong><span class="cmp-note">Own forever</span></div>
         </div>
         <ul class="perk-list">
-          <li>&#10003; Unlimited <strong>4K/60fps Multi-Track MP4</strong> + 6 LUTs, Face/Body Warp &amp; Halation</li>
-          <li>&#10003; Unlimited <strong>4K 3D Relit Photos</strong> + f/1.4 DSLR Bokeh</li>
-          <li>&#10003; Unlimited <strong>24-Bit Stereo WAV</strong> + Pitch Polish Vocals</li>
+          <li>&#10003; Unlimited <strong>4K/60fps Multi-Track MP4</strong> + LUTs, Retouch &amp; Halation</li>
+          <li>&#10003; Unlimited <strong>4K 3D Relit Photos</strong> + DSLR Bokeh</li>
+          <li>&#10003; Unlimited <strong>24-Bit Stereo WAV</strong> + Pitch Polish</li>
         </ul>
         <form id="checkout-form">
-          <label for="checkout-email">Receipt &amp; License Email</label>
-          <input id="checkout-email" type="email" placeholder="creator@studio.com" value="creator@luminastudio.app" required>
-          <button id="checkout-submit" class="btn-submit-vip" type="submit">
-            Unlock All-Access Lifetime VIP &mdash; $1.99
-          </button>
+          <label for="checkout-email">Receipt Email</label>
+          <input id="checkout-email" type="email" value="creator@luminastudio.app" required>
+          <button id="checkout-submit" class="btn-submit-vip" type="submit">Unlock Lifetime VIP &mdash; $1.99</button>
         </form>
-        <p class="modal-note">One-time purchase &bull; Zero monthly fees &bull; Zero watermarks.</p>
+        <p class="modal-note">One-time purchase &bull; Zero subscriptions &bull; Zero watermarks.</p>
       </div>
     </div>
   </div>
 
   <!-- Stats Modal -->
-  <div id="stats-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+  <div id="stats-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <div>
-          <div class="modal-eyebrow">Unified Telemetry</div>
-          <h3 id="stats-title">Lumina Studio 3-in-1 Stats</h3>
-        </div>
-        <button id="close-stats" class="modal-close" type="button" aria-label="Close">&times;</button>
+        <div><div class="modal-eyebrow">Unified Telemetry</div><h3>Lumina Studio Stats</h3></div>
+        <button id="close-stats" class="modal-close" type="button">&times;</button>
       </div>
       <div class="modal-body">
         <div class="stats-grid">
@@ -609,12 +533,12 @@
           <div class="stat-box"><span>Revenue (USD)</span><strong id="stat-revenue" class="brass">&mdash;</strong></div>
           <div class="stat-box"><span>VIP Exports</span><strong id="stat-vip-exports">&mdash;</strong></div>
         </div>
-        <button id="refresh-stats" class="btn-ghost" type="button" style="width:100%;justify-content:center;">Refresh Telemetry</button>
+        <button id="refresh-stats" class="btn-ghost" type="button" style="width:100%;">Refresh Telemetry</button>
       </div>
     </div>
   </div>
 
   <div id="toast-el" class="toast hidden" role="status"></div>
-  <script type="module" src="./js/app.js?v=6"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </body>
 </html>

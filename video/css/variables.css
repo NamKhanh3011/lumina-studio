@@ -1,22 +1,44 @@
 :root {
-  --bg: #000000;
-  --surface: #0e0e11;
-  --surface-2: #16161b;
-  --surface-3: #202028;
+  /* Flagship Dark Studio Surface Hierarchy */
+  --bg: #090A0D;
+  --surface: #111318;
+  --surface-2: #181B22;
+  --surface-3: #222631;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
-  --border-crimson: rgba(255, 59, 127, 0.5);
-  --border-brass: rgba(255, 59, 127, 0.48);
-  --border-emerald: rgba(16, 185, 129, 0.45);
-  --text: #ffffff;
-  --text-secondary: #9a9aa6;
-  --text-muted: #6c6c78;
-  --crimson: #e11d48;
-  --crimson-bright: #ff6ea1;
-  --brass: #e11d48;
-  --brass-bright: #ff8fb7;
-  --emerald: #10b981;
-  --emerald-bright: #34d399;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Controlled Single Accent (Electric Indigo-Blue) */
+  --accent: #4F7CFF;
+  --accent-bright: #7A9EFF;
+  --accent-soft: rgba(79, 124, 255, 0.16);
+  --border-accent: rgba(79, 124, 255, 0.55);
+
+  /* Semantic Track Palette (Refined & Restrained) */
+  --trk-video-bg: #172740;
+  --trk-video-border: #3B82F6;
+  --trk-audio-bg: #11302F;
+  --trk-audio-border: #14B8A6;
+  --trk-text-bg: #2D1F40;
+  --trk-text-border: #A855F7;
+  --trk-sticker-bg: #362712;
+  --trk-sticker-border: #F59E0B;
+  --trk-fx-bg: #361A34;
+  --trk-fx-border: #EC4899;
+
+  /* Text & Status */
+  --text: #F4F6FA;
+  --text-secondary: #98A0B2;
+  --text-muted: #646B7D;
+  --emerald: #10B981;
+  --emerald-bright: #34D399;
+  --amber: #F59E0B;
+  --danger: #EF4444;
+
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Resizable Layout Vars */
+  --left-w: 292px;
+  --right-w: 324px;
+  --bottom-h: 268px;
 }

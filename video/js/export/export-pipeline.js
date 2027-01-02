@@ -173,10 +173,13 @@ export async function exportMultiTrackTimeline({
           overlayEntries,
           effectClips: active.effectClips,
           textClips: active.textClips,
+          stickerClips: active.stickerClips || [],
           aspect: project.canvas.aspect || 'original',
+          canvasBgColor: project.canvas.bgColor || '#090A0D',
           anchors: landmarkTracker?.getAnchors(),
           segMaskCanvas: active.mainClip?.cutout?.enabled ? landmarkTracker?.getMaskCanvas() : null,
           timelineTime: t,
+          totalDuration,
           viewMode: 'after',
           forceAfterMode: true,
         });
