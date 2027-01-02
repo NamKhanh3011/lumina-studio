@@ -57,6 +57,8 @@ let previewSpeed = 1.0;
 let previewZoom = 'fit';
 let exportAbort = null;
 let toastTimer = null;
+let lastSelectedClipId = null;
+const filmstripInflight = new Set();
 
 // DOM refs
 const canvasEl = document.getElementById('video-canvas');
@@ -99,6 +101,78 @@ function fmtSmpte(sec, fps = 30) {
   const ss = String(Math.floor(s % 60)).padStart(2, '0');
   const ff = String(Math.floor((s % 1) * fps)).padStart(2, '0');
   return `${hh}:${mm}:${ss}:${ff}`;
+}
+
+function cleanupUnusedObjectUrls() {
+  const referenced = new Set();
+  for (const tr of store.project.tracks) {
+    for (const c of tr.clips) {
+      if (c.assetId) referenced.add(c.assetId);
+    }
+  }
+  for (const [key, entry] of Array.from(videoPool.entries())) {
+    const aid = key.split(':').slice(1).join(':');
+    if (!referenced.has(aid)) {
+      try { entry.el.pause(); entry.el.src = ''; } catch { /* ignore */ }
+      if (entry.url && entry.url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(entry.url); } catch { /* ignore */ }
+      }
+      videoPool.delete(key);
+    }
+  }
+  for (const [aid, entry] of Array.from(imagePool.entries())) {
+    if (!referenced.has(aid)) {
+      if (entry.url && entry.url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(entry.url); } catch { /* ignore */ }
+      }
+      imagePool.delete(aid);
+    }
+  }
+}
+
+async function extractVideoFilmstrip(asset) {
+  if (!asset || asset.kind !== 'video' || !asset.url || (Array.isArray(asset.thumbs) && asset.thumbs.length)) return;
+  if (filmstripInflight.has(asset.id)) return;
+  filmstripInflight.add(asset.id);
+  try {
+    const vid = document.createElement('video');
+    vid.crossOrigin = 'anonymous';
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.preload = 'auto';
+    vid.src = asset.url;
+    await new Promise((resolve, reject) => {
+      const to = setTimeout(() => reject(new Error('timeout')), 5000);
+      vid.onloadedmetadata = () => { clearTimeout(to); resolve(); };
+      vid.onerror = () => { clearTimeout(to); reject(new Error('video error')); };
+    });
+    const dur = Math.max(0.5, Number(vid.duration || asset.duration || 4.0));
+    const cw = 96;
+    const ch = 54;
+    const cv = document.createElement('canvas');
+    cv.width = cw;
+    cv.height = ch;
+    const ctx = cv.getContext('2d');
+    const thumbs = [];
+    for (const frac of [0.12, 0.38, 0.64, 0.88]) {
+      vid.currentTime = Math.min(dur - 0.05, dur * frac);
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 1200);
+        vid.onseeked = () => { clearTimeout(timer); resolve(); };
+      });
+      ctx.drawImage(vid, 0, 0, cw, ch);
+      thumbs.push(cv.toDataURL('image/jpeg', 0.65));
+    }
+    asset.thumbs = thumbs;
+    if (store.project.assets[asset.id]) {
+      store.project.assets[asset.id].thumbs = thumbs;
+    }
+    timelineUI.render();
+  } catch {
+    /* keep styled bars fallback if browser blocks canvas readback */
+  } finally {
+    filmstripInflight.delete(asset.id);
+  }
 }
 
 function getOrCreateVideo(assetId, slot = 'main') {
@@ -587,6 +661,15 @@ function syncInspectorUI() {
   const { clip, track } = found;
   titleEl.textContent = clip.name;
   kindEl.textContent = track.label.split(' ')[0];
+
+  // Auto-switch Inspector tab when the user selects a different clip kind
+  if (clip.id !== lastSelectedClipId) {
+    lastSelectedClipId = clip.id;
+    const activeTab = document.querySelector('#dock-tabs .dock-tab.active')?.dataset.tab || 'clip';
+    if (clip.kind === 'audio' && activeTab !== 'audio') switchInspectorTab('audio');
+    else if (clip.kind === 'effect' && activeTab !== 'color') switchInspectorTab('color');
+    else if ((clip.kind === 'text' || clip.kind === 'sticker' || clip.kind === 'video' || clip.kind === 'image') && activeTab === 'audio') switchInspectorTab('clip');
+  }
 
   const isText = clip.kind === 'text';
   vidControls.classList.toggle('hidden', isText || clip.kind === 'audio' || clip.kind === 'effect');
@@ -1208,6 +1291,168 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
+function newBlankProject() {
+  if (isPlaying) togglePlay();
+  audioMixer.stopAllScheduled();
+  pauseAllVideos();
+  store.resetProject('Untitled Pro Edit');
+  lastSelectedClipId = null;
+  titleInputEl.value = store.project.title;
+  cleanupUnusedObjectUrls();
+  sourceBadgeEl.textContent = 'Blank Project';
+  timelineUI.render();
+  syncInspectorUI();
+  showToast('Started a clean blank project.');
+}
+
+async function loadFlagshipDemoProject() {
+  if (isPlaying) togglePlay();
+  audioMixer.stopAllScheduled();
+  pauseAllVideos();
+  if (!samples.length) {
+    showToast('No demo clips available.', 'error');
+    return;
+  }
+  store.resetProject('Lumina Flagship Reel (16s)');
+  lastSelectedClipId = null;
+  titleInputEl.value = store.project.title;
+  cleanupUnusedObjectUrls();
+
+  // 4 sequential video scenes (~16s total) with seam transitions & distinct LUT grades
+  const s0 = samples[0];
+  const s1 = samples[1] || s0;
+  const s2 = samples[2] || s0;
+  const seq = [
+    { sample: s0, name: 'Scene 1 · Neon Intro', dur: 4.0, trans: 'none', lut: 'cyber_neon' },
+    { sample: s1, name: 'Scene 2 · Golden Walk', dur: 4.0, trans: 'crossfade', lut: 'golden_vlog' },
+    { sample: s2, name: 'Scene 3 · Studio Talk', dur: 4.0, trans: 'zoom', lut: 'kodak_2383' },
+    { sample: s0, name: 'Scene 4 · Night Outro', dur: 4.0, trans: 'wipe', lut: 'cyber_neon' },
+  ];
+  let cursor = 0;
+  let firstClipId = null;
+  for (const item of seq) {
+    const assetId = `sample_${item.sample.id}`;
+    if (!store.getAsset(assetId)) {
+      store.addAsset({
+        id: assetId,
+        name: item.sample.title,
+        url: item.sample.url,
+        sampleUrl: item.sample.url,
+        duration: item.sample.duration_sec || 4.0,
+        width: 640,
+        height: 360,
+        kind: 'video',
+      });
+    }
+    const cl = createVideoClip({
+      assetId,
+      name: item.name,
+      startTime: cursor,
+      sourceIn: 0,
+      sourceOut: item.dur,
+      sampleUrl: item.sample.url,
+    });
+    cl.transitionIn = item.trans;
+    cl.transitionDuration = 0.55;
+    cl.color.lut = item.lut;
+    store.addClip('video_main', cl, false);
+    if (!firstClipId) firstClipId = cl.id;
+    getOrCreateVideo(assetId, 'main');
+    extractVideoFilmstrip(store.getAsset(assetId));
+    cursor += item.dur;
+  }
+
+  // FX Adjustment Clip spanning scenes 2–3
+  store.addClip('effect_adj', createEffectClip({
+    name: 'Cinema Halation Grade',
+    preset: 'teal_orange',
+    startTime: 4.0,
+    duration: 8.0,
+    colorDelta: { halation: 0.35, contrast: 0.14, warmth: 0.12 },
+  }), false);
+
+  // Animated Hero Title + 4 synced captions + PRO badge sticker
+  store.addClip('text_overlay', createTextClip({
+    content: 'LUMINA STUDIO PRO',
+    startTime: 0.25,
+    duration: 3.2,
+    stylePatch: { fontSize: 54, showBg: true, yOffset: -0.05, animIn: 'pop' },
+  }), false);
+  const captions = [
+    { start: 4.1, dur: 3.4, text: '3D Relight & Color Grade' },
+    { start: 8.1, dur: 3.4, text: 'Meitu Face & AI Erase' },
+    { start: 12.1, dur: 2.0, text: 'Multi-Track Audio + SFX' },
+    { start: 14.2, dur: 1.7, text: 'Export 4K • Zero Watermark' },
+  ];
+  for (const cap of captions) {
+    store.addClip('text_overlay', createTextClip({
+      content: cap.text,
+      startTime: cap.start,
+      duration: cap.dur,
+      stylePatch: { fontSize: 38, showBg: true, yOffset: 0.30 },
+    }), false);
+  }
+  store.addClip('text_overlay', createStickerClip({
+    shape: 'box',
+    content: '★ 4K PRO',
+    name: 'Pro Badge',
+    color: '#4F7CFF',
+    startTime: 0.5,
+    duration: 15.0,
+    scale: 0.72,
+    posX: 0.34,
+    posY: -0.36,
+  }), false);
+
+  // 2 Real Audio Tracks: A1 BGM (Lo-Fi Velvet Drift chained across 16s with fades) + A2 SFX hits on transitions
+  try {
+    const bgm = await audioMixer.synthesizeBuiltinBgm('bgm_lofi');
+    store.addAsset(bgm);
+    store.addClip('audio_main', createAudioClip({
+      assetId: bgm.id, name: `${bgm.name} (A)`, startTime: 0, sourceIn: 0, sourceOut: Math.min(8.0, bgm.duration),
+      volume: 0.70, fadeIn: 0.6, fadeOut: 0.15, colorTag: '#14B8A6', audioRole: 'music',
+    }), false);
+    store.addClip('audio_main', createAudioClip({
+      assetId: bgm.id, name: `${bgm.name} (B)`, startTime: 8.0, sourceIn: 0, sourceOut: Math.min(8.0, bgm.duration),
+      volume: 0.66, fadeIn: 0.15, fadeOut: 1.2, colorTag: '#14B8A6', audioRole: 'music',
+    }), false);
+
+    const sfxSpecs = [
+      { id: 'sfx_whoosh', t: 3.75 },
+      { id: 'sfx_boom', t: 7.75 },
+      { id: 'sfx_pop', t: 11.82 },
+    ];
+    const sfxTr = findOrCreateSfxTrack();
+    for (const sp of sfxSpecs) {
+      const sfxA = await audioMixer.synthesizeBuiltinSfx(sp.id);
+      store.addAsset(sfxA);
+      store.addClip(sfxTr.id, createAudioClip({
+        assetId: sfxA.id, name: sfxA.name, startTime: sp.t, sourceIn: 0, sourceOut: sfxA.duration,
+        volume: 0.88, fadeIn: 0.02, fadeOut: 0.08, colorTag: sfxA.colorTag || '#0EA5E9', audioRole: 'sfx',
+      }), false);
+    }
+  } catch (err) {
+    console.warn('[Demo audio synth skipped]', err);
+  }
+
+  store.project.markers = [
+    { id: uid('mk'), time: 4.0, label: 'S2' },
+    { id: uid('mk'), time: 8.0, label: 'S3' },
+    { id: uid('mk'), time: 12.0, label: 'OUT' },
+  ];
+  store.setPlayhead(0);
+  if (firstClipId) store.selectClip(firstClipId);
+  syncCanvasResolution();
+  timelineUI.fitToScreen();
+  timelineUI.render();
+  syncInspectorUI();
+  sourceBadgeEl.textContent = 'Flagship Demo • 16.0s • 6 Tracks';
+  showToast('Loaded 16s Flagship Multi-Track Demo! Press Play (Space).', 'vip');
+}
+
+document.getElementById('btn-load-demo')?.addEventListener('click', loadFlagshipDemoProject);
+document.getElementById('btn-new-blank')?.addEventListener('click', newBlankProject);
+
 // Boot
 async function boot() {
   initI18n();
@@ -1258,13 +1503,7 @@ async function boot() {
       }
     } catch (err) { showToast(`Import error: ${err.message}`, 'error'); }
   } else if (samples.length) {
-    insertSample(samples[0], 'append');
-    if (samples.length > 1) {
-      insertSample(samples[1], 'append');
-      const v1 = store.getTrack('video_main').clips;
-      if (v1[1]) store.updateClip(v1[1].id, (c) => { c.transitionIn = 'crossfade'; });
-      store.selectClip(v1[0].id);
-    }
+    await loadFlagshipDemoProject();
   }
 
   insertionDock.refreshSharedAssets();

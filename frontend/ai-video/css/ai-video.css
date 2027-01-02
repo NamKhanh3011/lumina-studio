@@ -117,7 +117,18 @@ textarea.aiv-input { height: auto; padding: 8px 10px; resize: vertical; }
   color: #fff; font-size: 10.5px; font-weight: 800; border: none; text-decoration: none;
   display: flex; align-items: center; justify-content: center;
 }
-.btn-dl { height: 30px; border-radius: 7px; background: #1c1c26; border: 1px solid rgba(255,255,255,0.14); color: #fff; font-size: 10.5px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.btn-dl { height: 30px; border-radius: 7px; background: #1c1c26; border: 1px solid rgba(255,255,255,0.14); color: #fff; font-size: 10.5px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.btn-retry { height: 30px; width: 100%; border-radius: 7px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.45); color: #fcd34d; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+.btn-retry:hover { background: rgba(245,158,11,0.28); }
+.demo-btn { border-color: rgba(255,59,127,0.45) !important; color: #ffd1e0 !important; background: rgba(225,29,72,0.18) !important; font-weight: 700 !important; }
+button.provider-pill { cursor: pointer; }
+
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(8px); display: grid; place-items: center; z-index: 100; padding: 16px; }
+.modal-card { width: min(480px, 100%); background: #12121a; border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; overflow: hidden; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 13px; color: #fff; }
+.modal-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.env-note { font-size: 11.5px; color: #c4c4d0; line-height: 1.45; margin: 0; }
+.env-code { background: #07070c; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 11px; color: #93c5fd; overflow-x: auto; margin: 0; }
 
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: #191922; border: 1px solid rgba(255,59,127,0.5); color: #ffd1e0; font-size: 12px; font-weight: 700; z-index: 90; }
 

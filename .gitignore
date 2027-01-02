@@ -6,6 +6,7 @@ data/*.db
 data/*.db-*
 data/jobs/
 data/assets/
+data/demo_showcase.json
 *.log
 .DS_Store
 Thumbs.db

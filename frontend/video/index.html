@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#090A0D">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
-  <link rel="stylesheet" href="./css/variables.css?v=8">
-  <link rel="stylesheet" href="./css/cinema.css?v=8">
+  <link rel="stylesheet" href="./css/variables.css?v=9">
+  <link rel="stylesheet" href="./css/cinema.css?v=9">
 </head>
 <body>
   <div id="app-shell" class="app-shell">
@@ -47,6 +47,8 @@
           <option value="ig_post_4x5">4:5 IG Post</option>
           <option value="cinema_239">2.39:1 Scope</option>
         </select>
+        <button id="btn-load-demo" class="tb-pill demo" type="button" title="Load 16s Flagship Multi-Track Demo">&#9733; Pro Demo</button>
+        <button id="btn-new-blank" class="tb-pill" type="button" title="Start a clean blank project">+ New</button>
         <button id="btn-save-project" class="tb-icon" type="button" title="Save Project JSON">&#128190;</button>
         <button id="btn-load-project" class="tb-icon" type="button" title="Load Project JSON">&#128194;</button>
         <input id="project-file-input" type="file" accept=".json,application/json" class="hidden">
@@ -539,6 +541,6 @@
   </div>
 
   <div id="toast-el" class="toast hidden" role="status"></div>
-  <script type="module" src="./js/app.js?v=8"></script>
+  <script type="module" src="./js/app.js?v=9"></script>
 </body>
 </html>

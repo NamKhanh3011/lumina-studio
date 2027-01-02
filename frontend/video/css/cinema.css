@@ -122,6 +122,17 @@ input[type="range"]:hover::-webkit-slider-thumb {
   display: grid; place-items: center; font-size: 13px; color: var(--text-secondary);
 }
 .tb-icon:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); background: var(--surface-3); }
+.tb-pill {
+  height: 28px; padding: 0 9px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 10.5px; font-weight: 700; color: var(--text-secondary);
+  white-space: nowrap;
+}
+.tb-pill:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-3); }
+.tb-pill.demo {
+  border-color: rgba(79,124,255,0.45); background: var(--accent-soft); color: var(--accent-bright);
+}
+.tb-pill.demo:hover { background: var(--accent); color: #fff; }
 
 .tb-select, .lang-select {
   height: 28px; padding: 0 7px; border-radius: 7px;
@@ -539,9 +550,10 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .tl-clip.selected { border-color: #FFFFFF !important; box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(0,0,0,0.55); z-index: 3; }
 
 .tl-filmstrip {
-  position: absolute; inset: 0; display: grid; gap: 1px; opacity: 0.32; pointer-events: none;
+  position: absolute; inset: 0; display: grid; gap: 1px; opacity: 0.56; pointer-events: none; overflow: hidden;
 }
 .tl-filmstrip span { background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(0,0,0,0.35)); }
+.tl-filmstrip img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .tl-waveform { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tl-clip-label {
   position: relative; z-index: 2; padding: 0 9px; font-size: 9.5px; font-weight: 700; color: #fff;

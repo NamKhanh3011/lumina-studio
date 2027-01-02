@@ -111,6 +111,43 @@ def submit_job(
     return dict(record)
 
 
+def register_prebuilt_job(
+    job_id: str,
+    kind: str,
+    output_filename: str,
+    result: dict[str, Any],
+    meta: dict[str, Any] | None = None,
+    message: str = "Ready — Flagship Demo Showcase",
+) -> dict[str, Any]:
+    """Register a pre-rendered completed demo job so it is retrievable via /api/jobs."""
+    JOBS_DIR.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    record: dict[str, Any] = {
+        "job_id": job_id,
+        "kind": kind,
+        "status": "done",
+        "progress": 100,
+        "message": message,
+        "output_filename": output_filename,
+        "output_url": f"../api/jobs/assets/{output_filename}",
+        "result": result,
+        "error": None,
+        "meta": meta or {},
+        "created_at": now,
+        "updated_at": now,
+    }
+    with _lock:
+        _jobs[job_id] = record
+    return dict(record)
+
+
+def list_jobs() -> list[dict[str, Any]]:
+    with _lock:
+        items = [dict(v) for v in _jobs.values()]
+    items.sort(key=lambda j: j.get("created_at", 0), reverse=True)
+    return items
+
+
 def get_job(job_id: str) -> dict[str, Any] | None:
     with _lock:
         rec = _jobs.get(job_id)

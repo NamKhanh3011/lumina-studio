@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="icon" type="image/png" href="../icons/favicon.png">
-  <link rel="stylesheet" href="./css/ai-video.css?v=1">
+  <link rel="stylesheet" href="./css/ai-video.css?v=2">
 </head>
 <body>
   <div class="aiv-shell">
@@ -28,7 +28,8 @@
       </div>
       <div class="header-right">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
-        <span id="provider-status-pill" class="provider-pill">Engine: Loading&hellip;</span>
+        <button id="btn-load-aiv-demo" type="button" class="btn-mini demo-btn">&#9733; Load Demo Showcase</button>
+        <button id="provider-status-pill" type="button" class="provider-pill" title="Click for .env API Provider setup guide">Engine: Loading&hellip;</button>
         <label class="btn-upload">+ Upload Media<input id="asset-upload-input" type="file" accept="image/*,audio/*,video/*" multiple hidden></label>
       </div>
     </header>
@@ -214,7 +215,28 @@
     </main>
   </div>
 
+  <!-- .env API Provider Configuration Modal -->
+  <div id="env-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="AI Provider Configuration">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong>AI Provider Engine &amp; .env Configuration</strong>
+        <button id="btn-close-env-guide" type="button" class="btn-mini">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="env-note">By default, Lumina runs the <strong>Local OpenCV + Pillow + FFmpeg Engine</strong> (free, zero API keys required). To upgrade to Cloud AI lip-sync or diffusion video models, add any key below to your backend <code>.env</code> file:</p>
+        <pre class="env-code">FAL_KEY=your_fal_api_key
+REPLICATE_API_TOKEN=your_replicate_token
+RUNWAY_API_KEY=your_runway_key
+KLING_ACCESS_KEY=your_kling_key
+HEDRA_API_KEY=your_hedra_key
+OPENAI_API_KEY=your_openai_key
+LOCAL_AI_SERVER_URL=http://127.0.0.1:8188</pre>
+        <div id="env-status-detail" class="env-note">Mode: Local OpenCV + FFmpeg Sandbox/Engine</div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-el" class="toast hidden" role="status"></div>
-  <script type="module" src="./js/app.js?v=1"></script>
+  <script type="module" src="./js/app.js?v=2"></script>
 </body>
 </html>

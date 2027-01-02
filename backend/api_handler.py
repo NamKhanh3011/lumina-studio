@@ -19,6 +19,7 @@ from . import (
     asset_store,
     audio_pro_engine,
     billing_db,
+    demo_showcase,
     dsp_engine,
     job_manager,
     photo_ai_ops,
@@ -214,6 +215,19 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "asset": item})
             return
 
+        if route == "/api/jobs":
+            self._send_json(200, {"ok": True, "jobs": job_manager.list_jobs()})
+            return
+
+        if route == "/api/demo/showcase":
+            try:
+                data = demo_showcase.ensure_demo_showcase(force=False)
+                self._send_json(200, data)
+            except Exception as exc:
+                self.log_message("Demo showcase error: %s", exc)
+                self._send_json(500, {"ok": False, "error": "demo_seed_failed", "message": str(exc)})
+            return
+
         if route.startswith("/api/jobs/assets/"):
             filename = unquote(route[len("/api/jobs/assets/") :]).strip()
             asset_path = job_manager.resolve_asset(filename)
@@ -313,13 +327,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
                     return
                 payload = json.loads(raw.decode("utf-8"))
-                def _b64_to_bytes(val: Any) -> bytes:
-                    s = str(val or "").strip()
-                    if "," in s and s.startswith("data:"):
-                        s = s.split(",", 1)[1]
-                    return base64.b64decode(s) if s else b""
-                ai_bytes = _b64_to_bytes(payload.get("ai_image"))
-                ref_bytes = _b64_to_bytes(payload.get("ref_face_image"))
+                ai_bytes = self._decode_b64(payload.get("ai_image"))
+                ref_bytes = self._decode_b64(payload.get("ref_face_image"))
                 if not ai_bytes or not ref_bytes:
                     self._send_json(400, {"error": "missing_images", "message": "Both ai_image and ref_face_image are required."})
                     return
@@ -342,10 +351,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
                     return
                 payload = json.loads(raw.decode("utf-8"))
-                s = str(payload.get("image") or "").strip()
-                if "," in s and s.startswith("data:"):
-                    s = s.split(",", 1)[1]
-                img_bytes = base64.b64decode(s) if s else b""
+                img_bytes = self._decode_b64(payload.get("image"))
                 if not img_bytes:
                     self._send_json(400, {"error": "missing_image", "message": "image field required."})
                     return
@@ -367,13 +373,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
                     return
                 payload = json.loads(raw.decode("utf-8"))
-                def _dec_b64(val: Any) -> bytes:
-                    t = str(val or "").strip()
-                    if "," in t and t.startswith("data:"):
-                        t = t.split(",", 1)[1]
-                    return base64.b64decode(t) if t else b""
-                img_bytes = _dec_b64(payload.get("image"))
-                mask_bytes = _dec_b64(payload.get("mask"))
+                img_bytes = self._decode_b64(payload.get("image"))
+                mask_bytes = self._decode_b64(payload.get("mask"))
                 if not img_bytes or not mask_bytes:
                     self._send_json(400, {"error": "missing_payload", "message": "Both image and mask are required."})
                     return
@@ -387,13 +388,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
                     return
                 payload = json.loads(raw.decode("utf-8"))
-                def _dec_b64_o(val: Any) -> bytes:
-                    t = str(val or "").strip()
-                    if "," in t and t.startswith("data:"):
-                        t = t.split(",", 1)[1]
-                    return base64.b64decode(t) if t else b""
-                img_bytes = _dec_b64_o(payload.get("image"))
-                mask_bytes = _dec_b64_o(payload.get("mask")) or None
+                img_bytes = self._decode_b64(payload.get("image"))
+                mask_bytes = self._decode_b64(payload.get("mask")) or None
                 if not img_bytes:
                     self._send_json(400, {"error": "missing_image", "message": "image field required."})
                     return
@@ -565,6 +561,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                 return
 
             # --- Shared Media Asset Store ---
+            if route == "/api/demo/seed-showcase":
+                raw = self._read_body(max_bytes=16 * 1024)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                force = bool(payload.get("force", False))
+                self._send_json(200, demo_showcase.ensure_demo_showcase(force=force))
+                return
+
             if route == "/api/assets":
                 raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
                 if not raw:
@@ -1073,7 +1076,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "not_found", "message": f"Unknown API route: {route}"})
         except OverflowError as exc:
             self._send_json(413, {"error": "payload_too_large", "message": str(exc)})
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self._send_json(400, {"error": "bad_request", "message": str(exc)})
         except json.JSONDecodeError:
             self._send_json(400, {"error": "invalid_json", "message": "Malformed JSON body."})
@@ -1088,7 +1091,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             return b""
         if "," in s and s.startswith("data:"):
             s = s.split(",", 1)[1]
-        return base64.b64decode(s)
+        try:
+            return base64.b64decode(s, validate=True)
+        except Exception as exc:
+            raise ValueError("Invalid base64 payload.") from exc
 
     def _resolve_video_input(self, payload: dict[str, Any]) -> tuple[Path, bool]:
         """Resolve either a local sample_url inside frontend/video/samples or base64 video_b64."""
