@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Layer Deconstructor &amp; Remix Vault | Lumina Studio</title>
+  <meta name="description" content="Deconstruct YouTube or MP4 videos into Motion Clips, 4 Audio Stems, Subject Cutout, Clean BG, Color LUTs & Captions. Save to My Vault and Remix in Timeline Editor.">
+  <meta name="theme-color" content="#090A0D">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/png" href="../icons/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../shared/typography.css?v=1">
+  <link rel="stylesheet" href="./css/deconstruct.css?v=1">
+</head>
+<body>
+  <div class="dec-shell">
+    <!-- Top Studio Header -->
+    <header class="dec-topbar">
+      <div class="tb-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">&#9635;</div>
+          <span class="brand-name">Lumina Deconstruct</span>
+        </div>
+        <nav class="suite-switcher" aria-label="Switch studio tool">
+          <a href="../" class="suite-link">Hub</a>
+          <a href="../photo/" class="suite-link">Photo 3D</a>
+          <a href="../vocal/" class="suite-link">Vocal AI</a>
+          <a href="../ai-video/" class="suite-link">AI Video</a>
+          <a href="../video/" class="suite-link">Video</a>
+          <a href="../deconstruct/" class="suite-link active">Deconstruct</a>
+        </nav>
+      </div>
+      <div class="tb-right">
+        <select id="lang-select" class="ctrl-select" aria-label="Language"></select>
+        <button id="btn-decon-env-guide" type="button" class="provider-pill" title="View .env adapter config">Adapter: Local + Cloud Ready</button>
+        <button id="btn-load-sample" type="button" class="btn-ghost accent-pill">&#9733; Load Sample Breakdown</button>
+      </div>
+    </header>
+
+    <!-- Ingest Bar: Dual Input (YouTube URL + Local MP4 Upload) -->
+    <section class="ingest-bar" aria-label="Video input">
+      <div class="ingest-url-wrap">
+        <input id="input-yt-url" type="url" class="ingest-input" placeholder="Paste YouTube URL (watch?v=, shorts/, youtu.be/)...">
+        <select id="select-decon-mode" class="ctrl-select">
+          <option value="deep">Deep AI Split (+4 Stems +Cutout +LUT +Captions)</option>
+          <option value="quick">Quick Split (Scenes + Audio)</option>
+        </select>
+        <button id="btn-analyze-video" type="button" class="btn-primary">Analyze Video</button>
+      </div>
+      <label class="btn-ghost upload-trigger">
+        + Upload MP4 / MOV
+        <input id="input-local-video" type="file" accept="video/*" hidden>
+      </label>
+    </section>
+
+    <!-- Progress & YouTube Adapter Fallback Banner -->
+    <div id="decon-progress-wrap" class="progress-wrap hidden">
+      <div class="progress-track"><div id="decon-progress-fill" class="progress-fill"></div></div>
+      <span id="decon-progress-text" class="type-body">Preparing...</span>
+    </div>
+    <div id="yt-fallback-banner" class="fallback-banner hidden">
+      <div id="yt-fallback-info" class="fb-info"></div>
+      <div class="fb-actions">
+        <button id="btn-fb-upload" type="button" class="btn-ghost">Upload Local MP4</button>
+        <button id="btn-fb-sample" type="button" class="btn-primary">Load Sample Breakdown</button>
+        <button id="btn-fb-close" type="button" class="icon-close" aria-label="Dismiss">&times;</button>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Workspace: Left Player+LayerStack | Right Inspector+My Vault -->
+    <main class="dec-workspace">
+      <section class="dec-stage-col">
+        <!-- Synced Preview Monitor -->
+        <div class="monitor-card">
+          <div class="monitor-head">
+            <span id="decon-source-title" class="studio-section-header">No Video Loaded</span>
+            <div class="monitor-modes">
+              <button class="seg-btn active" type="button" data-vmode="original">Original</button>
+              <button class="seg-btn" type="button" data-vmode="cutout">Cutout</button>
+              <button class="seg-btn" type="button" data-vmode="bg">Clean BG</button>
+              <button class="seg-btn" type="button" data-vmode="text">Text Zones</button>
+            </div>
+          </div>
+          <div class="monitor-viewport">
+            <video id="decon-preview-video" playsinline crossorigin="anonymous"></video>
+            <img id="decon-layer-img" class="layer-overlay-img hidden" alt="Extracted visual layer">
+            <div id="decon-text-boxes" class="text-boxes-layer hidden"></div>
+          </div>
+          <div class="monitor-transport">
+            <button id="btn-decon-play" type="button" class="btn-primary">&#9654; Play</button>
+            <span id="decon-timecode" class="type-mono-num">00:00.0 / 00:00.0</span>
+            <div class="beat-meter">
+              <span id="decon-beat-led" class="beat-led"></span>
+              <span class="type-badge">BPM</span>
+              <span id="decon-bpm-readout" class="type-mono-num">100</span>
+            </div>
+            <div class="transport-end">
+              <button id="btn-save-blueprint" type="button" class="btn-ghost">Save Blueprint</button>
+              <button id="btn-open-timeline" type="button" class="btn-primary ruby-cta">Remix in Timeline &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Deconstructed Layer Stack -->
+        <div class="layers-card">
+          <div class="layer-head">
+            <span class="studio-section-header">Motion Clip Layers</span>
+            <span id="scene-count-badge" class="type-badge">0 Scenes</span>
+          </div>
+          <div id="scenes-strip" class="scenes-strip"></div>
+
+          <div class="layer-head" style="margin-top:12px;">
+            <span class="studio-section-header">4-Stem Audio Mixer</span>
+            <span class="type-body">Click S (Solo) or M (Mute) to audition each stem live</span>
+          </div>
+          <div id="stems-stack" class="stems-stack"></div>
+
+          <div class="layer-head" style="margin-top:12px;">
+            <span class="studio-section-header">Synced Captions &amp; Beats</span>
+            <span id="caption-count-badge" class="type-badge">0 Captions</span>
+          </div>
+          <div id="captions-strip" class="captions-strip"></div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Layer Inspector & Persistent My Vault -->
+      <aside class="dec-sidebar">
+        <div class="side-tabs">
+          <button id="tab-btn-inspector" class="side-tab active" type="button">Layer Inspector</button>
+          <button id="tab-btn-vault" class="side-tab" type="button">My Vault <span id="vault-count-pill" class="vault-pill">0</span></button>
+        </div>
+
+        <!-- Inspector Pane -->
+        <div id="pane-inspector" class="side-pane">
+          <div class="insp-block">
+            <span class="studio-section-header">Color Style &amp; LUT Palette</span>
+            <div id="palette-swatches" class="palette-swatches"></div>
+            <div id="color-stats-grid" class="color-stats-grid"></div>
+            <div class="btn-row-2">
+              <button id="btn-save-color-preset" type="button" class="btn-ghost">Save Preset to Vault</button>
+              <a id="btn-open-photo-lut" href="../photo/" class="btn-ghost">Use in Photo 3D</a>
+            </div>
+          </div>
+
+          <div class="insp-block">
+            <span class="studio-section-header">Subject Cutout &amp; Clean BG</span>
+            <div class="cutout-grid">
+              <div class="cutout-card">
+                <div class="cutout-box checker"><img id="img-insp-cutout" alt="Subject cutout"></div>
+                <button id="btn-save-cutout" type="button" class="btn-ghost">Save Cutout</button>
+              </div>
+              <div class="cutout-card">
+                <div class="cutout-box"><img id="img-insp-bg" alt="Clean background"></div>
+                <button id="btn-save-bg" type="button" class="btn-ghost">Save Clean BG</button>
+              </div>
+            </div>
+            <button id="btn-extract-selected" type="button" class="btn-ghost full">Re-Extract Visual Layers from Selected Scene</button>
+          </div>
+
+          <div class="insp-block">
+            <span class="studio-section-header">Swap Slot (Remix This Scene)</span>
+            <p class="type-body">Keep the original rhythm, transitions &amp; music stems — replace only the visuals of the selected scene with your own asset.</p>
+            <div id="swap-selected-label" class="type-badge swap-target">Target: Scene 01</div>
+            <label class="btn-ghost full">
+              + Upload My Photo / Video Clip
+              <input id="input-swap-file" type="file" accept="image/*,video/*" hidden>
+            </label>
+            <div id="swap-shared-list" class="swap-list"></div>
+          </div>
+        </div>
+
+        <!-- My Vault Pane (IndexedDB Persistent) -->
+        <div id="pane-vault" class="side-pane hidden">
+          <input id="vault-search" type="search" class="ingest-input" placeholder="Search saved layers &amp; blueprints...">
+          <div class="vault-filters">
+            <button class="vf-btn active" type="button" data-vcat="all">All</button>
+            <button class="vf-btn" type="button" data-vcat="motion_clips">Clips</button>
+            <button class="vf-btn" type="button" data-vcat="music_stems">Stems</button>
+            <button class="vf-btn" type="button" data-vcat="cutouts_bgs">Cutouts</button>
+            <button class="vf-btn" type="button" data-vcat="color_presets">LUTs</button>
+            <button class="vf-btn" type="button" data-vcat="blueprints">Blueprints</button>
+          </div>
+          <div id="vault-items-list" class="vault-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- .env Worker Adapter Guide Modal -->
+  <div id="decon-env-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Deconstructor Adapter Config">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong class="type-brand">Deconstructor Worker &amp; .env Setup</strong>
+        <button id="btn-close-decon-env" type="button" class="icon-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="type-body">Cloudflare Workers cannot run native <code>yt-dlp</code> or GPU models. Lumina runs local Browser/OpenCV/SciPy fallbacks automatically and connects to any external worker configured in <code>.env</code>:</p>
+        <pre class="env-code">DECONSTRUCT_WORKER_URL=https://your-gpu-worker.example
+DECONSTRUCT_WORKER_TOKEN=your_secret_token
+YTDLP_PROXY=
+DEMUCS_MODEL=htdemucs
+SAM2_MODEL_ENDPOINT=
+WHISPER_ENDPOINT=
+R2_VAULT_PUBLIC_URL=</pre>
+        <div id="decon-provider-detail" class="type-body">Checking live backend capabilities...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-el" class="toast hidden" role="status"></div>
+  <script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>

@@ -42,6 +42,7 @@ def check_static_audit() -> list[str]:
         "vocal": FRONTEND / "vocal" / "index.html",
         "video": FRONTEND / "video" / "index.html",
         "ai-video": FRONTEND / "ai-video" / "index.html",
+        "deconstruct": FRONTEND / "deconstruct" / "index.html",
     }
 
     for name, html_path in apps.items():
@@ -164,7 +165,7 @@ def main() -> int:
         ct = css_f.read_text(encoding="utf-8")
         assert not re.search(r"font-size\s*:\s*\d+\.\d+px", ct), f"Fractional font-size in {css_f}"
         assert not re.search(r"font-weight\s*:\s*300\b", ct), f"font-weight 300 in {css_f}"
-    for route in ["/", "/photo/", "/vocal/", "/video/", "/ai-video/"]:
+    for route in ["/", "/photo/", "/vocal/", "/video/", "/ai-video/", "/deconstruct/"]:
         st, _, html = req("GET", route)
         assert st == 200 and len(html) > 1000, f"{route} failed: {st}"
         ht = html.decode("utf-8", errors="ignore")
@@ -173,6 +174,70 @@ def main() -> int:
     st, _, tc_body = req("GET", "/shared/typography.css")
     assert st == 200 and len(tc_body) > 1000
     print(f"PASS: /shared/typography.css ({len(tc_body)} bytes) — strict 2-font & 7-token scale verified!")
+
+    print("\n=== 6. YOUTUBE & VIDEO LAYER DECONSTRUCTOR + REMIX VAULT ===")
+    st, _, body = req("GET", "/api/deconstruct/sample", timeout=90)
+    assert st == 200, f"deconstruct/sample failed: {st} {body[:240]}"
+    ds = json.loads(body)
+    assert ds["ok"] and len(ds["scenes"]) == 4 and len(ds["stems"]) == 4
+    assert ds["visual_layers"]["cutout_image"].startswith("data:image/png")
+    assert ds["visual_layers"]["clean_bg_image"].startswith("data:image/jpeg")
+    assert len(ds["visual_layers"]["color_preset"]["palette"]) == 5
+    print(f"PASS: /api/deconstruct/sample (4 scenes, 4 stems, cutout+cleanBG+5-color LUT, bpm={ds['bpm']})")
+
+    # Test YouTube adapter (never 500s; returns metadata + clear fallback guidance)
+    st, _, body = req("POST", "/api/deconstruct/youtube", json.dumps({"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "mode": "deep"}).encode(), {"Content-Type": "application/json"})
+    assert st in (200, 202), f"youtube adapter failed: {st} {body[:240]}"
+    yt = json.loads(body)
+    assert yt["ok"] and yt["video_id"] == "dQw4w9WgXcQ" and yt["metadata"]["title"]
+    print(f"PASS: /api/deconstruct/youtube status={yt['status']} title='{yt['metadata']['title'][:40]}'")
+
+    # Test real MP4 upload analysis job
+    st, _, sample_mp4 = req("GET", "/api/jobs/assets/demo_showcase_story.mp4")
+    assert st == 200 and len(sample_mp4) > 10_000
+    mp4_b64 = "data:video/mp4;base64," + base64.b64encode(sample_mp4).decode("ascii")
+    st, _, body = req("POST", "/api/deconstruct/analyze", json.dumps({"video_b64": mp4_b64, "title": "QA Test MP4", "mode": "deep"}).encode(), {"Content-Type": "application/json"})
+    assert st == 202, f"analyze submit failed: {st}"
+    jid = json.loads(body)["job_id"]
+    jres = None
+    for _ in range(90):
+        import time as _t
+        _t.sleep(0.5)
+        st2, _, jb = req("GET", f"/api/jobs/{jid}")
+        jd = json.loads(jb)
+        if jd["status"] == "done":
+            jres = jd["result"]
+            break
+        if jd["status"] == "error":
+            raise AssertionError(f"deconstruct job error: {jd.get('error')}")
+    assert jres and len(jres["scenes"]) >= 2 and len(jres["stems"]) == 4
+    print(f"PASS: /api/deconstruct/analyze job={jid} ({len(jres['scenes'])} scenes, {len(jres['stems'])} stems)")
+
+    # Test visual-layers direct endpoint
+    st, _, body = req("POST", "/api/deconstruct/visual-layers", json.dumps({"image": jpg_b64}).encode(), {"Content-Type": "application/json"})
+    assert st == 200 and len(json.loads(body)["color_preset"]["palette"]) == 5
+    print("PASS: /api/deconstruct/visual-layers")
+
+    # Test Vault CRUD (Motion Clip, Audio Stem, Color Preset)
+    created_ids = []
+    for cat, nm in [("motion_clips", "QA Clip"), ("music_stems", "QA Stem"), ("color_presets", "QA LUT")]:
+        st, _, vb = req("POST", "/api/vault", json.dumps({"category": cat, "name": nm, "tags": ["qa"], "payload": {"k": cat}}).encode(), {"Content-Type": "application/json"})
+        assert st == 201, f"vault save failed: {st}"
+        created_ids.append(json.loads(vb)["item"]["id"])
+    st, _, vb = req("GET", "/api/vault")
+    assert st == 200 and all(any(i["id"] == cid for i in json.loads(vb)["items"]) for cid in created_ids)
+    for cid in created_ids:
+        st, _, _ = req("DELETE", f"/api/vault/{cid}")
+        assert st == 200
+    print("PASS: /api/vault CRUD (3 categories created, listed & cleaned up)")
+
+    # Test Remix Handoff round-trip
+    st, _, hb = req("POST", "/api/deconstruct/remix-handoff", json.dumps({"title": "QA Remix", "scenes": ds["scenes"], "stems": ds["stems"], "captions": ds["captions"]}).encode(), {"Content-Type": "application/json"})
+    assert st == 201
+    hid = json.loads(hb)["id"]
+    st, _, hb2 = req("GET", f"/api/deconstruct/remix-handoff/{hid}")
+    assert st == 200 and json.loads(hb2)["payload"]["title"] == "QA Remix"
+    print(f"PASS: /api/deconstruct/remix-handoff/{hid}")
 
     print("\nALL QA VERIFICATION CHECKS PASSED!")
     return 0

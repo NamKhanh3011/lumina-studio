@@ -19,11 +19,13 @@ from . import (
     asset_store,
     audio_pro_engine,
     billing_db,
+    deconstruct_engine,
     demo_showcase,
     dsp_engine,
     job_manager,
     photo_ai_ops,
     photo_samples,
+    vault_db,
     video_exporter,
     video_gen_adapters,
     video_samples,
@@ -157,7 +159,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         # Clean trailing-slash redirects so relative ./ assets resolve cleanly
-        if route in ("/photo", "/vocal", "/video", "/ai-video"):
+        if route in ("/photo", "/vocal", "/video", "/ai-video", "/deconstruct"):
             target = route + "/" + (f"?{parsed.query}" if parsed.query else "")
             self.send_response(301)
             self._set_cors()
@@ -173,13 +175,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "app": "Lumina Studio",
                     "studio_version": "3.0-suite",
-                    "modules": ["photo", "vocal", "video", "ai-video"],
+                    "modules": ["photo", "vocal", "video", "ai-video", "deconstruct"],
                     "port": self.server_port,
                     "vip_plan": "lifetime",
                     "vip_price_usd": 1.99,
                     "ffmpeg_available": video_exporter.ffmpeg_available(),
                     "ai_providers": ai_adapters.get_ai_provider_status(),
                     "video_gen_providers": video_gen_adapters.get_video_gen_providers(),
+                    "deconstruct_providers": deconstruct_engine.get_deconstruct_providers(),
                     "live_payments": bool(os.environ.get("CHECKOUT_URL_1USD", "").strip()),
                 },
             )
@@ -226,6 +229,29 @@ class ApiHandler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self.log_message("Demo showcase error: %s", exc)
                 self._send_json(500, {"ok": False, "error": "demo_seed_failed", "message": str(exc)})
+            return
+
+        if route == "/api/deconstruct/sample":
+            try:
+                data = deconstruct_engine.ensure_sample_breakdown(force=False)
+                self._send_json(200, data)
+            except Exception as exc:
+                self.log_message("Deconstruct sample error: %s", exc)
+                self._send_json(500, {"ok": False, "error": "sample_failed", "message": str(exc)})
+            return
+
+        if route == "/api/vault":
+            cat = _parse_str(qs, "category", "")
+            self._send_json(200, {"ok": True, "items": vault_db.list_items(category=cat or None)})
+            return
+
+        if route.startswith("/api/deconstruct/remix-handoff/"):
+            hid = unquote(route[len("/api/deconstruct/remix-handoff/") :]).strip("/")
+            item = vault_db.get_remix_handoff(hid)
+            if not item:
+                self._send_json(404, {"error": "handoff_not_found"})
+                return
+            self._send_json(200, {"ok": True, **item})
             return
 
         if route.startswith("/api/jobs/assets/"):
@@ -295,6 +321,11 @@ class ApiHandler(BaseHTTPRequestHandler):
             aid = unquote(route[len("/api/assets/") :]).strip("/")
             ok = asset_store.delete_asset(aid)
             self._send_json(200 if ok else 404, {"ok": ok, "id": aid})
+            return
+        if route.startswith("/api/vault/"):
+            vid = unquote(route[len("/api/vault/") :]).strip("/")
+            ok = vault_db.delete_item(vid)
+            self._send_json(200 if ok else 404, {"ok": ok, "id": vid})
             return
         self._send_json(404, {"error": "not_found"})
 
@@ -558,6 +589,100 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "Content-Disposition": 'attachment; filename="lumina-studio-vip-24bit.wav"',
                     },
                 )
+                return
+
+            # --- YouTube & Video Layer Deconstructor + Remix Vault ---
+            if route == "/api/deconstruct/youtube":
+                raw = self._read_body(max_bytes=64 * 1024)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                yt_url = str(payload.get("url") or "").strip()
+                mode = str(payload.get("mode") or "deep").strip().lower()
+                info = deconstruct_engine.inspect_youtube_url(yt_url, mode=mode)
+                if info.get("can_download_direct") and deconstruct_engine.get_deconstruct_providers().get("ytdlp_local"):
+                    vid = info["video_id"]
+                    title = info["metadata"].get("title", f"YouTube {vid}")
+
+                    def _run_yt(progress_cb, out_path: Path) -> dict[str, Any]:
+                        progress_cb(4, f"Downloading YouTube ({vid}) via yt-dlp…")
+                        tf = Path(tempfile.gettempdir()) / f"lumina_yt_{vid}.mp4"
+                        if not deconstruct_engine.download_youtube_via_ytdlp(vid, tf):
+                            raise RuntimeError("YouTube blocked/failed download. Upload an MP4 directly instead.")
+                        try:
+                            return deconstruct_engine.deconstruct_video_file(tf, title=title, mode=mode, progress_cb=progress_cb)
+                        finally:
+                            tf.unlink(missing_ok=True)
+
+                    job = job_manager.submit_job("deconstruct", _run_yt, output_ext="mp4", meta={"youtube_id": vid, "title": title})
+                    self._send_json(202, {"ok": True, "status": "queued", **info, **job})
+                    return
+                self._send_json(200, {**info, "status": "adapter_ready"})
+                return
+
+            if route == "/api/deconstruct/analyze":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                mode = str(payload.get("mode") or "deep").strip().lower()
+                title = str(payload.get("title") or "Uploaded Video").strip()[:80]
+                vpath = None
+                is_temp = False
+                if payload.get("asset_id"):
+                    vpath = asset_store.get_asset_file_path(str(payload["asset_id"]))
+                if vpath is None:
+                    vpath, is_temp = self._resolve_video_input(payload)
+
+                def _run_decon(progress_cb, out_path: Path) -> dict[str, Any]:
+                    try:
+                        return deconstruct_engine.deconstruct_video_file(vpath, title=title, mode=mode, progress_cb=progress_cb)
+                    finally:
+                        if is_temp:
+                            try:
+                                vpath.unlink(missing_ok=True)
+                            except OSError:
+                                pass
+
+                job = job_manager.submit_job("deconstruct", _run_decon, output_ext="mp4", meta={"title": title, "mode": mode})
+                self._send_json(202, {"ok": True, **job})
+                return
+
+            if route == "/api/deconstruct/visual-layers":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                img_b = self._decode_b64(payload.get("image"))
+                if not img_b and payload.get("asset_id"):
+                    fp = asset_store.get_asset_file_path(str(payload["asset_id"]))
+                    img_b = fp.read_bytes() if fp else b""
+                if not img_b:
+                    self._send_json(400, {"error": "missing_image"})
+                    return
+                self._send_json(200, deconstruct_engine.extract_visual_layers(img_b))
+                return
+
+            if route == "/api/vault":
+                raw = self._read_body(max_bytes=4 * 1024 * 1024)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                item = vault_db.save_item(
+                    category=str(payload.get("category") or "motion_clips"),
+                    name=str(payload.get("name") or "Saved Layer"),
+                    payload=payload.get("payload") if isinstance(payload.get("payload"), dict) else {},
+                    tags=payload.get("tags") if isinstance(payload.get("tags"), list) else [],
+                    asset_id=payload.get("asset_id"),
+                    thumb_url=payload.get("thumb_url"),
+                    item_id=payload.get("id"),
+                )
+                self._send_json(201, {"ok": True, "item": item})
+                return
+
+            if route.startswith("/api/vault/") and route.endswith("/delete"):
+                vid = unquote(route[len("/api/vault/") : -len("/delete")]).strip("/")
+                ok = vault_db.delete_item(vid)
+                self._send_json(200 if ok else 404, {"ok": ok, "id": vid})
+                return
+
+            if route == "/api/deconstruct/remix-handoff":
+                raw = self._read_body(max_bytes=4 * 1024 * 1024)
+                payload = json.loads(raw.decode("utf-8")) if raw else {}
+                rec = vault_db.save_remix_handoff(payload)
+                self._send_json(201, {"ok": True, **rec})
                 return
 
             # --- Shared Media Asset Store ---
