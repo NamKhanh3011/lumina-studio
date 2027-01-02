@@ -110,13 +110,31 @@ def patch_manifest(manifest_path: Path) -> int:
 
 def patch_colors_xml(values_dir: Path) -> None:
     values_dir.mkdir(parents=True, exist_ok=True)
+    ic_bg_path = values_dir / "ic_launcher_background.xml"
+    has_separate_ic_bg = ic_bg_path.is_file()
+
+    if has_separate_ic_bg:
+        bg_tree = ET.parse(ic_bg_path)
+        bg_root = bg_tree.getroot()
+        bg_el = next((el for el in bg_root.findall("color") if el.get("name") == "ic_launcher_background"), None)
+        if bg_el is not None:
+            bg_el.text = DARK_BG
+        else:
+            el = ET.SubElement(bg_root, "color", {"name": "ic_launcher_background"})
+            el.text = DARK_BG
+        ET.indent(bg_tree, space="    ")
+        bg_tree.write(ic_bg_path, encoding="utf-8", xml_declaration=True)
+        print(f"[ok] Updated {ic_bg_path} (ic_launcher_background={DARK_BG})")
+
     colors_path = values_dir / "colors.xml"
     desired = {
         "colorPrimary": DARK_BG,
         "colorPrimaryDark": DARK_BG,
         "colorAccent": ACCENT_HEX,
-        "ic_launcher_background": DARK_BG,
     }
+    if not has_separate_ic_bg:
+        desired["ic_launcher_background"] = DARK_BG
+
     if colors_path.is_file():
         tree = ET.parse(colors_path)
         root = tree.getroot()
@@ -125,6 +143,9 @@ def patch_colors_xml(values_dir: Path) -> None:
         tree = ET.ElementTree(root)
 
     existing = {el.get("name"): el for el in root.findall("color") if el.get("name")}
+    if has_separate_ic_bg and "ic_launcher_background" in existing:
+        root.remove(existing.pop("ic_launcher_background"))
+
     for name, value in desired.items():
         if name in existing:
             existing[name].text = value
