@@ -1039,50 +1039,14 @@ class LuminaApp {
       });
     });
 
-    // Register Service Worker for installable PWA
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('../sw.js').catch(() => {});
-    }
-
-    // PWA Install App prompt handling
-    const installBtn = document.getElementById('btn-install-pwa');
+    // Unified PWA Service Worker & Smart Install App Modal handled by ../shared/install-app.js
     const iosModal = document.getElementById('ios-install-modal');
     const closeIos = () => iosModal && iosModal.classList.add('hidden');
-    document.getElementById('btn-close-ios-install').addEventListener('click', closeIos);
-    document.getElementById('btn-got-it-install').addEventListener('click', closeIos);
-    iosModal.addEventListener('click', (e) => {
+    document.getElementById('btn-close-ios-install')?.addEventListener('click', closeIos);
+    document.getElementById('btn-got-it-install')?.addEventListener('click', closeIos);
+    iosModal?.addEventListener('click', (e) => {
       if (e.target === iosModal) closeIos();
     });
-
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    if (isStandalone && installBtn) {
-      installBtn.classList.add('hidden');
-    }
-
-    this._deferredInstallPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      this._deferredInstallPrompt = e;
-      if (installBtn) installBtn.classList.remove('hidden');
-    });
-
-    window.addEventListener('appinstalled', () => {
-      this._deferredInstallPrompt = null;
-      if (installBtn) installBtn.classList.add('hidden');
-      showToast('Lumina3D installed to your Home Screen!', 'vip');
-    });
-
-    if (installBtn) {
-      installBtn.addEventListener('click', async () => {
-        if (this._deferredInstallPrompt) {
-          this._deferredInstallPrompt.prompt();
-          await this._deferredInstallPrompt.userChoice.catch(() => {});
-          this._deferredInstallPrompt = null;
-        } else {
-          iosModal.classList.remove('hidden');
-        }
-      });
-    }
   }
 
   async _shareBeforeAfter() {
