@@ -153,11 +153,16 @@ function initPhotoProTools() {
       img.onerror = reject;
       img.src = dataUrl;
     });
+    const preview = document.getElementById('pro-ai-result-img');
+    if (preview) {
+      preview.src = dataUrl;
+      preview.classList.remove('hidden');
+    }
     const app = window.__luminaApp;
     if (app && typeof app.loadImageObject === 'function') {
-      app.loadImageObject(img, label);
+      await app.loadImageObject(img, label);
+      setStatus(`Applied ${label} (${img.naturalWidth}×${img.naturalHeight}) to canvas — Undo ready!`);
     } else {
-      // Fallback: paint into canvas and offer direct save to Asset Store
       const blob = await (await fetch(dataUrl)).blob();
       const saved = await saveAssetToStore({
         blob,
@@ -167,15 +172,8 @@ function initPhotoProTools() {
         metadata: { width: img.naturalWidth, height: img.naturalHeight },
       });
       state.lastSavedAssetId = saved.id;
-      const preview = document.getElementById('pro-ai-result-img');
-      if (preview) {
-        preview.src = dataUrl;
-        preview.classList.remove('hidden');
-      }
       setStatus(`Saved AI result (${img.naturalWidth}×${img.naturalHeight}) to Asset Store!`);
-      return;
     }
-    setStatus(`Applied ${label}!`);
   }
 
   async function runPhotoAiOp(endpoint, payload, label) {
@@ -206,6 +204,34 @@ function initPhotoProTools() {
   document.getElementById('btn-close-pro-dock')?.addEventListener('click', () => {
     drawer.classList.remove('open');
     toggleBtn?.classList.remove('active');
+  });
+
+  // Quick Pro Controls: Hold Before/After, Undo/Redo, Editorial Demo & Look Intensity
+  const holdBaBtn = document.getElementById('btn-pro-hold-ba');
+  if (holdBaBtn) {
+    const startHold = () => window.__luminaApp?.setHoldBefore?.(true);
+    const endHold = () => window.__luminaApp?.setHoldBefore?.(false);
+    holdBaBtn.addEventListener('pointerdown', startHold);
+    holdBaBtn.addEventListener('pointerup', endHold);
+    holdBaBtn.addEventListener('pointerleave', endHold);
+    holdBaBtn.addEventListener('pointercancel', endHold);
+  }
+  document.getElementById('btn-pro-undo')?.addEventListener('click', () => window.__luminaApp?.undoImageEdit?.());
+  document.getElementById('btn-pro-redo')?.addEventListener('click', () => window.__luminaApp?.redoImageEdit?.());
+  document.getElementById('btn-pro-load-demo')?.addEventListener('click', () => {
+    window.__luminaApp?.loadProDemoLook?.();
+    if (!state.layers.some((l) => l.text === 'LUMINA EDITORIAL')) {
+      state.layers.push({ text: 'LUMINA EDITORIAL', color: '#ffe6c4', size: 46, yPct: 84 });
+      renderLayerList();
+      renderLayerPreview();
+    }
+    setStatus('Loaded Flagship Editorial Demo! Press & hold "Hold B/A" to compare.');
+  });
+  document.getElementById('sl-pro-intensity')?.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    const out = document.getElementById('out-pro-intensity');
+    if (out) out.textContent = `${Math.round(val * 100)}%`;
+    window.__luminaApp?.applyPresetIntensity?.(val);
   });
 
   // Crop, Rotate, Flip, Straighten, Zoom

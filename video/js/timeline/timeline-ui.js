@@ -265,12 +265,24 @@ export class TimelineUI {
         if (clip.kind === 'color') {
           el.style.background = clip.bgColor || '#0f172a';
         } else if (clip.kind === 'video' || clip.kind === 'image') {
-          // Subtle filmstrip segmentation bars
-          const strips = Math.min(18, Math.max(2, Math.floor(width / 38)));
+          const asset = this.store.getAsset(clip.assetId);
+          const thumbs = Array.isArray(asset?.thumbs) && asset.thumbs.length
+            ? asset.thumbs
+            : (clip.kind === 'image' && asset?.url ? [asset.url] : []);
+          const strips = Math.min(18, Math.max(2, Math.floor(width / 44)));
           const fs = document.createElement('div');
           fs.className = 'tl-filmstrip';
           fs.style.gridTemplateColumns = `repeat(${strips}, 1fr)`;
-          fs.innerHTML = '<span></span>'.repeat(strips);
+          if (thumbs.length) {
+            const tiles = [];
+            for (let ti = 0; ti < strips; ti++) {
+              const src = thumbs[Math.min(thumbs.length - 1, Math.floor((ti / strips) * thumbs.length))];
+              tiles.push(`<img src="${src}" alt="" loading="lazy">`);
+            }
+            fs.innerHTML = tiles.join('');
+          } else {
+            fs.innerHTML = '<span></span>'.repeat(strips);
+          }
           el.appendChild(fs);
         } else if (clip.kind === 'audio') {
           const wf = document.createElement('canvas');

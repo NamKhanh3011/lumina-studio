@@ -543,6 +543,14 @@ export class ProjectStore {
     return JSON.stringify(this.project, null, 2);
   }
 
+  resetProject(title = 'Untitled Pro Edit') {
+    this._pushUndo();
+    this.project = createEmptyProject();
+    this.project.title = String(title || 'Untitled Pro Edit').trim().slice(0, 80);
+    this._emit('load');
+    return this.project;
+  }
+
   loadJSON(jsonText) {
     const parsed = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
     this._pushUndo();

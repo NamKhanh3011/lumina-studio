@@ -183,6 +183,9 @@ class LuminaApp {
     this.currentBasename = 'lumina3d-photo';
     this.currentViewMode = 'split';
     this.analyzeSeq = 0;
+    this._imgUndoStack = [];
+    this._imgRedoStack = [];
+    this._preHoldView = null;
 
     // OCR / Loupe / Social / MP / Format / AI Face Fix state
     this.socialTemplate = 'original';
@@ -1206,6 +1209,123 @@ class LuminaApp {
     } else if (mode === 'normal') {
       this.engine.updateParams({ view_mode: 2, split_x: -1.0 });
     }
+  }
+
+  _syncUndoButtons() {
+    const u = document.getElementById('btn-pro-undo');
+    const r = document.getElementById('btn-pro-redo');
+    if (u) u.disabled = !this._imgUndoStack.length;
+    if (r) r.disabled = !this._imgRedoStack.length;
+  }
+
+  async loadImageObject(img, label = 'AI Edit') {
+    if (!img) return;
+    if (this.currentImageBlob) {
+      this._imgUndoStack.push({
+        blob: this.currentImageBlob,
+        contentType: this.currentContentType,
+        basename: this.currentBasename,
+      });
+      if (this._imgUndoStack.length > 15) this._imgUndoStack.shift();
+      this._imgRedoStack = [];
+    }
+    const cw = img.naturalWidth || img.width || 960;
+    const ch = img.naturalHeight || img.height || 720;
+    const off = document.createElement('canvas');
+    off.width = cw;
+    off.height = ch;
+    off.getContext('2d').drawImage(img, 0, 0, cw, ch);
+    const blob = await new Promise((resolve) => off.toBlob((b) => resolve(b), 'image/png'));
+    if (!blob) throw new Error('Could not encode image result');
+    this.currentBasename = `${this.currentBasename.split('-ai-')[0]}-ai-${label.toLowerCase().replace(/[^a-z0-9]+/g, '')}`;
+    await this._ingestImageBlob(blob);
+    this._syncUndoButtons();
+    showToast(`Applied ${label} to darkroom canvas!`, 'vip');
+  }
+
+  async undoImageEdit() {
+    if (!this._imgUndoStack.length) return false;
+    const prev = this._imgUndoStack.pop();
+    if (this.currentImageBlob) {
+      this._imgRedoStack.push({
+        blob: this.currentImageBlob,
+        contentType: this.currentContentType,
+        basename: this.currentBasename,
+      });
+    }
+    this.currentBasename = prev.basename || this.currentBasename;
+    await this._ingestImageBlob(prev.blob);
+    this._syncUndoButtons();
+    showToast('Undid last canvas edit.');
+    return true;
+  }
+
+  async redoImageEdit() {
+    if (!this._imgRedoStack.length) return false;
+    const next = this._imgRedoStack.pop();
+    if (this.currentImageBlob) {
+      this._imgUndoStack.push({
+        blob: this.currentImageBlob,
+        contentType: this.currentContentType,
+        basename: this.currentBasename,
+      });
+    }
+    this.currentBasename = next.basename || this.currentBasename;
+    await this._ingestImageBlob(next.blob);
+    this._syncUndoButtons();
+    showToast('Redid canvas edit.');
+    return true;
+  }
+
+  setHoldBefore(active) {
+    if (active) {
+      if (this._preHoldView === null) {
+        this._preHoldView = { split_x: this.state.split_x, view_mode: this.state.view_mode };
+      }
+      // Show 100% untouched original frame while held
+      this.engine.updateParams({ view_mode: 0, split_x: 1.0 });
+    } else if (this._preHoldView !== null) {
+      const prev = this._preHoldView;
+      this._preHoldView = null;
+      this.engine.updateParams({
+        view_mode: prev.view_mode,
+        split_x: this.currentViewMode === 'split' ? this.overlay.splitX : -1.0,
+      });
+    }
+  }
+
+  applyPresetIntensity(factor) {
+    const f = Math.max(0, Math.min(1, Number(factor)));
+    this.state.light_intensity = Number((0.95 * f).toFixed(2));
+    this.state.shadow_lift = Number((0.72 * f).toFixed(2));
+    this.state.clarity = Number((0.35 * f).toFixed(2));
+    this.state.bokeh_blur = Number((0.62 * f).toFixed(2));
+    this._syncAllControlsToState();
+    this.engine.updateParams({
+      light_intensity: this.state.light_intensity,
+      shadow_lift: this.state.shadow_lift,
+      clarity: this.state.clarity,
+      bokeh_blur: this.state.bokeh_blur,
+    });
+  }
+
+  loadProDemoLook() {
+    this._applyRig({
+      rig: 'golden_hour',
+      light_intensity: 1.05,
+      ambient_dim: 0.44,
+      bokeh_blur: 0.68,
+      focal_depth: 0.76,
+      film_lut: 'portra_400',
+    });
+    this.state.shadow_lift = 0.76;
+    this.state.clarity = 0.36;
+    this.state.contrast = 0.22;
+    this.state.warmth = 0.14;
+    this._syncAllControlsToState();
+    this.engine.updateParams(this.state);
+    this._setViewMode('split');
+    showToast('Loaded Editorial Demo Look (Golden Hour + Portra 400 + f/2.0 Bokeh)!', 'vip');
   }
 
   _applyRig(rigInput) {

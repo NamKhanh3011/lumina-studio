@@ -153,12 +153,23 @@ function renderJobs() {
            <a class="btn-handoff" href="../video/?import_job=${encodeURIComponent(j.job_id)}">Timeline Editor &rarr;</a>
          </div>`
       : '';
+    const retryHtml = j.status === 'error' && j._retrySpec
+      ? `<button type="button" class="btn-retry" data-retry="${j.job_id}">&#8635; Retry Job</button>`
+      : '';
     card.innerHTML = `
       <div class="job-head"><strong>${j.title}</strong><span class="job-badge ${j.status}">${j.status}</span></div>
       <div class="job-bar"><div class="job-bar-fill" style="width:${j.progress || 0}%"></div></div>
       <div class="job-msg">${j.progress || 0}% &bull; ${j.message || ''}</div>
       ${videoHtml}
+      ${retryHtml}
     `;
+    const rbtn = card.querySelector('[data-retry]');
+    if (rbtn && j._retrySpec) {
+      rbtn.addEventListener('click', () => {
+        const { endpoint, payload, title } = j._retrySpec;
+        submitAndPoll(endpoint, payload, title);
+      });
+    }
     host.appendChild(card);
   }
 }
@@ -172,7 +183,7 @@ async function submitAndPoll(endpoint, payload, title) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.job_id) throw new Error(data.message || `Submit failed (${res.status})`);
-    const rec = { ...data, title, createdAt: Date.now() };
+    const rec = { ...data, title, createdAt: Date.now(), _retrySpec: { endpoint, payload, title } };
     jobs.set(data.job_id, rec);
     renderJobs();
     showToast(`Queued: ${title}`);
@@ -227,12 +238,23 @@ document.querySelectorAll('#i2v-motion-chips .motion-chip').forEach((btn) => {
 document.getElementById('asset-upload-input').addEventListener('change', async (e) => {
   const files = Array.from(e.target.files || []);
   e.target.value = '';
+  const maxBytes = 100 * 1024 * 1024;
+  let uploaded = 0;
   for (const f of files) {
+    if (!f.type || (!f.type.startsWith('image/') && !f.type.startsWith('audio/') && !f.type.startsWith('video/'))) {
+      showToast(`Skipped unsupported file: ${f.name}`);
+      continue;
+    }
+    if (f.size > maxBytes) {
+      showToast(`Skipped ${f.name}: exceeds 100 MB limit.`);
+      continue;
+    }
     const kind = f.type.startsWith('image/') ? 'image' : f.type.startsWith('audio/') ? 'audio' : 'video';
     await saveAssetToStore({ blob: f, name: f.name, kind, sourceModule: 'upload' });
+    uploaded++;
   }
-  if (files.length) {
-    showToast(`Uploaded ${files.length} file(s) to Asset Store!`);
+  if (uploaded) {
+    showToast(`Uploaded ${uploaded} file(s) to Asset Store!`);
     await loadAssets();
   }
 });
@@ -275,11 +297,58 @@ document.getElementById('btn-gen-story').addEventListener('click', () => {
   }, `Auto Story (${sel.storyImgs.length} scenes)`);
 });
 
+async function loadDemoShowcase(forceSeed = false) {
+  try {
+    const url = forceSeed ? '../api/demo/seed-showcase' : '../api/demo/showcase';
+    const res = await fetch(url, forceSeed ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: false }) } : undefined);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.assets) && data.assets.length) {
+      assets = data.assets;
+      renderAssetList();
+    }
+    if (data.job && data.job.job_id) {
+      jobs.set(data.job.job_id, {
+        ...data.job,
+        title: data.job.meta?.title || 'Flagship AI Story Reel (Demo)',
+        createdAt: Date.now(),
+      });
+      renderJobs();
+    }
+    const dm = data.demo || {};
+    if (!sel.talkImg && dm.portrait_id) {
+      sel.talkImg = assets.find((a) => a.id === dm.portrait_id) || null;
+      sel.i2vStart = sel.talkImg;
+    }
+    if (!sel.storyImgs.length && Array.isArray(dm.story_image_ids)) {
+      sel.storyImgs = dm.story_image_ids.map((id) => assets.find((a) => a.id === id)).filter(Boolean);
+    }
+    if (!sel.talkAud && dm.voice_id) {
+      sel.talkAud = assets.find((a) => a.id === dm.voice_id) || null;
+    }
+    if (!sel.storyAud && (dm.bgm_id || dm.voice_id)) {
+      sel.storyAud = assets.find((a) => a.id === (dm.bgm_id || dm.voice_id)) || null;
+      sel.i2vAud = sel.storyAud;
+    }
+    renderSlots();
+    if (forceSeed) showToast('Demo Showcase loaded — click "Timeline Editor →" on the right!');
+  } catch (err) {
+    if (forceSeed) showToast(`Demo load failed: ${err.message}`);
+  }
+}
+
+document.getElementById('btn-load-aiv-demo')?.addEventListener('click', () => loadDemoShowcase(true));
+document.getElementById('provider-status-pill')?.addEventListener('click', () => {
+  document.getElementById('env-guide-modal')?.classList.remove('hidden');
+});
+document.getElementById('btn-close-env-guide')?.addEventListener('click', () => {
+  document.getElementById('env-guide-modal')?.classList.add('hidden');
+});
+
 // Boot
 async function boot() {
   initI18n();
   onAssetStoreChange(() => loadAssets());
-  await loadAssets();
 
   fetch('../api/health')
     .then((r) => (r.ok ? r.json() : null))
@@ -288,6 +357,12 @@ async function boot() {
       const vg = h.video_gen_providers;
       const cloud = vg?.configured_cloud?.length ? vg.configured_cloud.join(', ') : 'Local OpenCV + FFmpeg';
       document.getElementById('provider-status-pill').textContent = `Engine: ${cloud}`;
+      const det = document.getElementById('env-status-detail');
+      if (det) {
+        det.textContent = vg?.configured_cloud?.length
+          ? `Active Cloud Providers: ${vg.configured_cloud.join(', ')}`
+          : 'Active Mode: Local OpenCV + Pillow + FFmpeg Engine (No API keys set in .env)';
+      }
     })
     .catch(() => {});
 
@@ -305,6 +380,10 @@ async function boot() {
     const a = await getStoreAsset(audId);
     if (a) { sel.talkAud = a; sel.i2vAud = a; sel.storyAud = a; }
   }
+
+  // Always load showcase demo so library + job queue + default slots are never empty
+  await loadDemoShowcase(false);
+  if (!assets.length) await loadAssets();
   renderSlots();
   renderJobs();
 }

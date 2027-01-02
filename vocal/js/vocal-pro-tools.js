@@ -1,6 +1,8 @@
 /**
- * VelvetMic — Audio & Voice Studio Pro Companion Tools (Phase 3)
+ * VelvetMic — Audio & Voice Studio Pro Companion Tools (Phase 3 / QA Flagship Upgrade)
  * Real Microphone Selector + Live VU Meter + Clipping LED + 3-2-1 Countdown + Pause/Resume + Overdub,
+ * Interactive Waveform Canvas (Zoom, Drag-Trim Selection, Undo, Live Mic Scope & Red Silence Overlay),
+ * One-click Preloaded Demo Session (Voice w/ Pauses + Lo-Fi Beat), Graceful Mic Denial UX,
  * Auto Silence Removal, Independent Pitch/Speed, 3-Band EQ, Gain 0-300%, Auto-Ducking BGM,
  * AI Text-to-Speech (edge-tts / OpenAI), WAV/MP3 Mixdown & Direct Send to Shared Media Asset Store -> AI Video!
  */
@@ -24,6 +26,8 @@ function initVocalProTools() {
   const clipLed = document.getElementById('vp-clip-led');
   const recTimer = document.getElementById('vp-rec-timer');
   const previewAudio = document.getElementById('vp-preview-audio');
+  const waveCanvas = document.getElementById('vp-wave-canvas');
+  const undoBtn = document.getElementById('btn-vp-undo');
   if (!dock) return;
 
   let mediaStream = null;
@@ -36,6 +40,14 @@ function initVocalProTools() {
   let activeVoiceBlob = null;
   let activeBgmBlob = null;
   let keepSegments = null;
+  let detectedSilences = [];
+  let voiceDuration = 0;
+  let wavePeaks = [];
+  let waveZoom = 1.0;
+  let selRange = null; // [startFrac, endFrac]
+  let isDraggingWave = false;
+  let dragStartFrac = 0;
+  const undoStack = [];
 
   function setStatus(msg, isErr = false) {
     if (!statusEl) return;
@@ -43,14 +55,189 @@ function initVocalProTools() {
     statusEl.style.color = isErr ? '#fca5a5' : '#ff8fb7';
   }
 
+  function pushUndoSnapshot() {
+    if (!activeVoiceBlob) return;
+    undoStack.push({
+      blob: activeVoiceBlob,
+      keepSegments: keepSegments ? JSON.parse(JSON.stringify(keepSegments)) : null,
+      detectedSilences: JSON.parse(JSON.stringify(detectedSilences)),
+      peaks: wavePeaks.slice(),
+      dur: voiceDuration,
+    });
+    if (undoStack.length > 10) undoStack.shift();
+    if (undoBtn) undoBtn.disabled = !undoStack.length;
+  }
+
+  function drawWaveform() {
+    if (!waveCanvas) return;
+    const ctx = waveCanvas.getContext('2d');
+    const w = waveCanvas.width;
+    const h = waveCanvas.height;
+    ctx.fillStyle = '#07070a';
+    ctx.fillRect(0, 0, w, h);
+
+    // Center line
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, h / 2, w, 1);
+
+    if (!wavePeaks.length) {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Click "Load Demo Session" or Record Mic', w / 2, h / 2 + 4);
+      return;
+    }
+
+    const totalBars = wavePeaks.length;
+    const visibleBars = Math.max(20, Math.floor(totalBars / waveZoom));
+    const barW = w / visibleBars;
+
+    // Detected silence overlays (shaded crimson)
+    if (detectedSilences.length && voiceDuration > 0) {
+      const visibleDur = voiceDuration / waveZoom;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+      for (const s of detectedSilences) {
+        const x0 = (Number(s.start) / visibleDur) * w;
+        const x1 = (Number(s.end) / visibleDur) * w;
+        if (x0 < w && x1 > 0) ctx.fillRect(Math.max(0, x0), 0, Math.max(2, Math.min(w, x1) - Math.max(0, x0)), h);
+      }
+    }
+
+    // Drag selection overlay
+    if (selRange) {
+      const [a, b] = selRange[0] <= selRange[1] ? selRange : [selRange[1], selRange[0]];
+      ctx.fillStyle = 'rgba(79, 124, 255, 0.25)';
+      ctx.fillRect(a * w, 0, (b - a) * w, h);
+    }
+
+    for (let i = 0; i < visibleBars; i++) {
+      const amp = Math.max(0.04, wavePeaks[i] || 0);
+      const bh = amp * (h - 10);
+      ctx.fillStyle = '#ff6b9d';
+      ctx.fillRect(i * barW, (h - bh) / 2, Math.max(1.2, barW - 0.8), bh);
+    }
+  }
+
+  async function decodePeaksFromBlob(blob) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const tmp = new AudioCtx();
+      const buf = await tmp.decodeAudioData((await blob.arrayBuffer()).slice(0));
+      voiceDuration = buf.duration;
+      const ch = buf.getChannelData(0);
+      const bars = 180;
+      const step = Math.max(1, Math.floor(ch.length / bars));
+      const pks = [];
+      let mx = 0.001;
+      for (let i = 0; i < bars; i++) {
+        let pk = 0;
+        const s0 = i * step;
+        const s1 = Math.min(ch.length, s0 + step);
+        for (let j = s0; j < s1; j += 2) {
+          const v = Math.abs(ch[j]);
+          if (v > pk) pk = v;
+        }
+        pks.push(pk);
+        if (pk > mx) mx = pk;
+      }
+      wavePeaks = pks.map((v) => v / mx);
+      tmp.close().catch(() => {});
+    } catch {
+      wavePeaks = [];
+    }
+    drawWaveform();
+  }
+
+  async function loadDemoSession() {
+    setStatus('Loading Pro Demo Session (Voice w/ Pauses + Lo-Fi Beat)…');
+    try {
+      // Ensure backend demo wavs exist
+      await fetch('../api/demo/showcase').catch(() => {});
+      let vRes = await fetch('./samples/demo_voice_with_pauses.wav').catch(() => null);
+      if (!vRes || !vRes.ok) vRes = await fetch('./samples/voiceover_podcast.wav');
+      if (!vRes.ok) throw new Error('Demo voice unavailable');
+      const vBlob = await vRes.blob();
+
+      const bRes = await fetch('./samples/demo_lofi_beat.wav').catch(() => null);
+      const bBlob = bRes && bRes.ok ? await bRes.blob() : null;
+
+      activeVoiceBlob = vBlob;
+      activeBgmBlob = bBlob;
+      keepSegments = null;
+      detectedSilences = [];
+      selRange = null;
+      waveZoom = 1.0;
+      if (previewAudio) {
+        previewAudio.src = URL.createObjectURL(vBlob);
+        previewAudio.classList.remove('hidden');
+      }
+      await decodePeaksFromBlob(vBlob);
+      setStatus(`Demo ready (${voiceDuration.toFixed(1)}s voice + ${bBlob ? '8.0s Lo-Fi beat' : 'no beat'}) — try "Detect & Cut Silences" or "Auto-Duck"!`);
+    } catch (err) {
+      setStatus(`Demo load error: ${err.message}`, true);
+    }
+  }
+
   toggleBtn?.addEventListener('click', () => {
     dock.classList.toggle('open');
     toggleBtn.classList.toggle('active', dock.classList.contains('open'));
-    if (dock.classList.contains('open')) populateMicrophones();
+    if (dock.classList.contains('open')) {
+      populateMicrophones();
+      drawWaveform();
+      if (!activeVoiceBlob) loadDemoSession();
+    }
   });
   document.getElementById('btn-close-vocal-pro')?.addEventListener('click', () => {
     dock.classList.remove('open');
     toggleBtn?.classList.remove('active');
+  });
+  document.getElementById('btn-vp-load-demo')?.addEventListener('click', loadDemoSession);
+
+  // Waveform interactive selection & zoom
+  if (waveCanvas) {
+    waveCanvas.addEventListener('pointerdown', (e) => {
+      if (!wavePeaks.length) return;
+      const r = waveCanvas.getBoundingClientRect();
+      isDraggingWave = true;
+      dragStartFrac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      selRange = [dragStartFrac, dragStartFrac];
+      drawWaveform();
+    });
+    waveCanvas.addEventListener('pointermove', (e) => {
+      if (!isDraggingWave) return;
+      const r = waveCanvas.getBoundingClientRect();
+      const cur = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      selRange = [dragStartFrac, cur];
+      drawWaveform();
+    });
+    window.addEventListener('pointerup', () => { isDraggingWave = false; });
+  }
+  document.getElementById('btn-vp-zoom-in')?.addEventListener('click', () => { waveZoom = Math.min(4.0, waveZoom * 1.4); drawWaveform(); });
+  document.getElementById('btn-vp-zoom-out')?.addEventListener('click', () => { waveZoom = Math.max(1.0, waveZoom / 1.4); drawWaveform(); });
+  document.getElementById('btn-vp-trim-sel')?.addEventListener('click', () => {
+    if (!activeVoiceBlob || !selRange || voiceDuration <= 0) {
+      setStatus('Drag across the waveform first to select a keep range.', true);
+      return;
+    }
+    const [a, b] = selRange[0] <= selRange[1] ? selRange : [selRange[1], selRange[0]];
+    if (b - a < 0.04) { setStatus('Selection too short — drag wider.', true); return; }
+    pushUndoSnapshot();
+    const visibleDur = voiceDuration / waveZoom;
+    keepSegments = [[Number((a * visibleDur).toFixed(3)), Number((b * visibleDur).toFixed(3))]];
+    setStatus(`Trimmed keep range: ${keepSegments[0][0]}s → ${keepSegments[0][1]}s (applies on Download/Save)!`);
+  });
+  undoBtn?.addEventListener('click', () => {
+    const snap = undoStack.pop();
+    if (!snap) return;
+    activeVoiceBlob = snap.blob;
+    keepSegments = snap.keepSegments;
+    detectedSilences = snap.detectedSilences;
+    wavePeaks = snap.peaks;
+    voiceDuration = snap.dur;
+    if (previewAudio) previewAudio.src = URL.createObjectURL(activeVoiceBlob);
+    undoBtn.disabled = !undoStack.length;
+    drawWaveform();
+    setStatus('Restored previous waveform state.');
   });
 
   async function populateMicrophones() {
@@ -82,6 +269,24 @@ function initVocalProTools() {
       if (clipLed) clipLed.classList.toggle('clip', peak > 0.92);
       if (recorder && recorder.state === 'recording' && recTimer) {
         recTimer.textContent = `${((Date.now() - recStartMs) / 1000).toFixed(1)}s REC`;
+      }
+      // Live mic oscilloscope on waveform canvas while recording
+      if (waveCanvas) {
+        const ctx = waveCanvas.getContext('2d');
+        const w = waveCanvas.width;
+        const h = waveCanvas.height;
+        ctx.fillStyle = '#07070a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#ff3b7f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < arr.length; i++) {
+          const x = (i / (arr.length - 1)) * w;
+          const y = (arr[i] / 255) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
       }
       vuRaf = requestAnimationFrame(tick);
     };
@@ -123,7 +328,6 @@ function initVocalProTools() {
       src.connect(vuAnalyser);
       startVuLoop();
 
-      // Optional Overdub backing track playback
       const overdubEl = document.getElementById('vp-bgm-preview');
       if (document.getElementById('chk-vp-overdub')?.checked && activeBgmBlob && overdubEl) {
         overdubEl.src = URL.createObjectURL(activeBgmBlob);
@@ -134,9 +338,11 @@ function initVocalProTools() {
       recChunks = [];
       recorder = new MediaRecorder(mediaStream);
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
+        pushUndoSnapshot();
         activeVoiceBlob = new Blob(recChunks, { type: recorder.mimeType || 'audio/webm' });
         keepSegments = null;
+        detectedSilences = [];
         if (previewAudio) {
           previewAudio.src = URL.createObjectURL(activeVoiceBlob);
           previewAudio.classList.remove('hidden');
@@ -144,9 +350,10 @@ function initVocalProTools() {
         overdubEl?.pause();
         mediaStream?.getTracks().forEach((t) => t.stop());
         stopVuLoop();
+        await decodePeaksFromBlob(activeVoiceBlob);
         document.getElementById('btn-vp-rec').textContent = '● Record';
         document.getElementById('btn-vp-pause').disabled = true;
-        setStatus(`Captured ${(activeVoiceBlob.size / 1024).toFixed(0)} KB live recording!`);
+        setStatus(`Captured ${(activeVoiceBlob.size / 1024).toFixed(0)} KB live recording (${voiceDuration.toFixed(1)}s)!`);
       };
       recStartMs = Date.now();
       recorder.start(150);
@@ -154,7 +361,14 @@ function initVocalProTools() {
       document.getElementById('btn-vp-pause').disabled = false;
       setStatus('Recording live microphone…');
     } catch (err) {
-      setStatus(`Mic error: ${err.message}`, true);
+      const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+      const noMic = err?.name === 'NotFoundError';
+      const hint = denied
+        ? 'Microphone access denied — allow mic in browser bar, or click "Load Demo Session" / "Generate AI Voice"!'
+        : noMic
+          ? 'No microphone detected — click "Load Demo Session" or "Generate AI Voice" instead!'
+          : `Mic error: ${err.message}`;
+      setStatus(hint, true);
     }
   });
 
@@ -171,16 +385,19 @@ function initVocalProTools() {
     }
   });
 
-  document.getElementById('vp-voice-file')?.addEventListener('change', (e) => {
+  document.getElementById('vp-voice-file')?.addEventListener('change', async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
+    pushUndoSnapshot();
     activeVoiceBlob = f;
     keepSegments = null;
+    detectedSilences = [];
     if (previewAudio) {
       previewAudio.src = URL.createObjectURL(f);
       previewAudio.classList.remove('hidden');
     }
-    setStatus(`Loaded voice: ${f.name}`);
+    await decodePeaksFromBlob(f);
+    setStatus(`Loaded voice: ${f.name} (${voiceDuration.toFixed(1)}s)`);
   });
 
   document.getElementById('vp-bgm-file')?.addEventListener('change', (e) => {
@@ -190,7 +407,6 @@ function initVocalProTools() {
     setStatus(`Loaded BGM track for Overdub/Ducking: ${f.name}`);
   });
 
-  // Voice Changer Presets
   document.getElementById('vp-voice-preset')?.addEventListener('change', (e) => {
     const p = e.target.value;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
@@ -201,9 +417,8 @@ function initVocalProTools() {
     setStatus(`Voice preset: ${p}`);
   });
 
-  // Auto Silence Detection
   document.getElementById('btn-vp-silence')?.addEventListener('click', async () => {
-    if (!activeVoiceBlob) { setStatus('Record or pick a voice file first.', true); return; }
+    if (!activeVoiceBlob) { setStatus('Click "Load Demo Session", Record, or pick a voice file first.', true); return; }
     setStatus('Detecting silent pauses…');
     try {
       const audioB64 = await blobToDataUrl(activeVoiceBlob);
@@ -216,14 +431,16 @@ function initVocalProTools() {
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.message || 'Silence detect failed');
+      pushUndoSnapshot();
       keepSegments = d.keep_segments || null;
-      setStatus(`Found ${d.silences.length} pause(s) — cuts ${d.removed_sec}s (${d.original_duration}s → ${d.trimmed_duration}s)!`);
+      detectedSilences = d.silences || [];
+      drawWaveform();
+      setStatus(`Found ${detectedSilences.length} pause(s) (red zones) — cuts ${d.removed_sec}s (${d.original_duration}s → ${d.trimmed_duration}s)!`);
     } catch (err) {
       setStatus(`Silence error: ${err.message}`, true);
     }
   });
 
-  // AI Text-to-Speech
   document.getElementById('btn-vp-tts')?.addEventListener('click', async () => {
     const text = (document.getElementById('vp-tts-text')?.value || '').trim();
     const voice = document.getElementById('vp-tts-voice')?.value || 'vi-VN-HoaiMyNeural';
@@ -239,13 +456,16 @@ function initVocalProTools() {
         const d = await res.json().catch(() => ({}));
         throw new Error(d.message || `HTTP ${res.status}`);
       }
+      pushUndoSnapshot();
       activeVoiceBlob = await res.blob();
       keepSegments = null;
+      detectedSilences = [];
       if (previewAudio) {
         previewAudio.src = URL.createObjectURL(activeVoiceBlob);
         previewAudio.classList.remove('hidden');
       }
-      setStatus(`Generated AI TTS (${(activeVoiceBlob.size / 1024).toFixed(0)} KB MP3)!`);
+      await decodePeaksFromBlob(activeVoiceBlob);
+      setStatus(`Generated AI TTS (${(activeVoiceBlob.size / 1024).toFixed(0)} KB MP3, ${voiceDuration.toFixed(1)}s)!`);
     } catch (err) {
       setStatus(`TTS error: ${err.message}`, true);
     }
@@ -253,7 +473,7 @@ function initVocalProTools() {
 
   async function processAndExport({ saveOnly = false, sendAi = false } = {}) {
     if (!activeVoiceBlob) {
-      setStatus('Record mic, upload voice, or generate TTS first.', true);
+      setStatus('Click "Load Demo Session", record mic, upload voice, or generate TTS first.', true);
       return;
     }
     setStatus('Processing DSP chain + Auto-Ducking mixdown…');
@@ -315,6 +535,8 @@ function initVocalProTools() {
   document.getElementById('btn-vp-download')?.addEventListener('click', () => processAndExport({ saveOnly: false, sendAi: false }));
   document.getElementById('btn-vp-save-asset')?.addEventListener('click', () => processAndExport({ saveOnly: true, sendAi: false }));
   document.getElementById('btn-vp-send-ai')?.addEventListener('click', () => processAndExport({ saveOnly: true, sendAi: true }));
+
+  drawWaveform();
 }
 
 window.addEventListener('DOMContentLoaded', initVocalProTools);
