@@ -10,6 +10,8 @@
  *    + Text Behind Subject + V2 Overlay/PIP + Foreground Text + Split Curtain / Hold Compare
  */
 
+import { evaluateClipKeyframes } from '../timeline/keyframe-engine.js';
+
 const VERT_SRC = `#version 300 es
 precision mediump float;
 in vec2 a_pos;
@@ -558,34 +560,110 @@ export class VideoCompositor {
     ctx.restore();
   }
 
-  _drawTextLayer(ctx, textClips, w, h, onlyBehind) {
+  _drawTextLayer(ctx, textClips, w, h, onlyBehind, timelineTime = 0) {
     for (const clip of textClips) {
       const s = clip.style || {};
       if (Boolean(s.behindSubject) !== onlyBehind) continue;
       const text = String(s.content || '').trim();
       if (!text) continue;
+      const localT = Math.max(0, timelineTime - (clip.startTime || 0));
+      const kf = evaluateClipKeyframes(clip, localT);
+      let animAlpha = 1.0;
+      let animY = 0;
+      let animScale = 1.0;
+      if (clip.animIn && clip.animIn !== 'none' && localT < 0.45) {
+        const p = localT / 0.45;
+        const e = p * p * (3 - 2 * p);
+        if (clip.animIn === 'fade') animAlpha = e;
+        else if (clip.animIn === 'pop') { animScale = 0.65 + 0.35 * e; animAlpha = e; }
+        else if (clip.animIn === 'slide_up') { animY = (1 - e) * 0.08; animAlpha = e; }
+      }
       ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, Number(clip.opacity ?? 1)));
+      ctx.globalAlpha = Math.max(0, Math.min(1, Number(kf.opacity ?? clip.opacity ?? 1) * animAlpha));
       const fs = Math.max(14, Math.round((Number(s.fontSize || 46) / 720) * h));
-      ctx.font = `${s.bold === false ? 500 : 800} ${fs}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      const ff = s.fontFamily || 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.font = `${s.bold === false ? 500 : 800} ${fs}px ${ff}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const x = w * (0.5 + Number(s.xOffset || 0));
-      const y = h * (0.5 + Number(s.yOffset || 0));
+      const x = w * (0.5 + Number(kf.posX ?? s.xOffset ?? 0));
+      const y = h * (0.5 + Number(kf.posY ?? s.yOffset ?? 0) + animY);
+      ctx.translate(x, y);
+      ctx.scale(animScale, animScale);
       if (s.showBg) {
         const metrics = ctx.measureText(text);
         const padX = fs * 0.45;
         const padY = fs * 0.25;
         ctx.fillStyle = s.bgColor || 'rgba(0,0,0,0.45)';
         ctx.beginPath();
-        ctx.roundRect(x - metrics.width / 2 - padX, y - fs / 2 - padY, metrics.width + padX * 2, fs + padY * 2, fs * 0.22);
+        ctx.roundRect(-metrics.width / 2 - padX, -fs / 2 - padY, metrics.width + padX * 2, fs + padY * 2, fs * 0.22);
         ctx.fill();
       }
       ctx.lineWidth = Math.max(2, fs * 0.08);
       ctx.strokeStyle = 'rgba(0,0,0,0.68)';
-      ctx.strokeText(text, x, y);
+      ctx.strokeText(text, 0, 0);
       ctx.fillStyle = s.color || '#ffffff';
-      ctx.fillText(text, x, y);
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  _drawStickers(ctx, stickerClips, w, h, timelineTime, totalDuration) {
+    for (const st of stickerClips) {
+      const tf = st.transform || {};
+      const scale = Number(tf.scale ?? 1.0);
+      const x = w * (0.5 + Number(tf.posX || 0));
+      const y = h * (0.5 + Number(tf.posY || 0));
+      const rot = (Number(tf.rotation || 0) * Math.PI) / 180;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.opacity ?? 1)));
+      if (st.shape === 'progress') {
+        const prog = Math.max(0, Math.min(1, timelineTime / Math.max(0.5, totalDuration || 1)));
+        const barH = Math.max(5, Math.round(h * 0.012));
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillRect(0, h - barH, w, barH);
+        ctx.fillStyle = st.color || '#4F7CFF';
+        ctx.fillRect(0, h - barH, w * prog, barH);
+        ctx.restore();
+        continue;
+      }
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(scale, scale);
+      if (st.shape === 'box') {
+        const bw = w * 0.28;
+        const bh = h * 0.20;
+        ctx.lineWidth = Math.max(3, Math.round(w * 0.006));
+        ctx.strokeStyle = st.color || '#4F7CFF';
+        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+      } else if (st.shape === 'arrow') {
+        ctx.strokeStyle = st.color || '#F59E0B';
+        ctx.fillStyle = st.color || '#F59E0B';
+        ctx.lineWidth = Math.max(4, Math.round(w * 0.009));
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.08, 0);
+        ctx.lineTo(w * 0.06, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(w * 0.09, 0);
+        ctx.lineTo(w * 0.04, -w * 0.025);
+        ctx.lineTo(w * 0.04, w * 0.025);
+        ctx.closePath();
+        ctx.fill();
+      } else if (st.shape === 'blur') {
+        const bw = w * 0.24;
+        const bh = h * 0.14;
+        ctx.fillStyle = 'rgba(18,20,28,0.68)';
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+      } else {
+        const fs = Math.max(24, Math.round(h * 0.11));
+        ctx.font = `${fs}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.content || '✨', 0, 0);
+      }
       ctx.restore();
     }
   }
@@ -601,11 +679,14 @@ export class VideoCompositor {
     overlayEntries = [],
     effectClips = [],
     textClips = [],
+    stickerClips = [],
     aspect = 'original',
+    canvasBgColor = '#090A0D',
     anchors = null,
     segMaskCanvas = null,
     timelineTime = 0,
-    viewMode = 'after', // 'split' | 'after' | 'before'
+    totalDuration = 4,
+    viewMode = 'after',
     splitX = 0.5,
     forceAfterMode = false,
   }) {
@@ -614,135 +695,161 @@ export class VideoCompositor {
     const ctx = this.ctx;
     if (!w || !h) return;
 
-    ctx.fillStyle = '#050608';
+    ctx.fillStyle = canvasBgColor || '#090A0D';
     ctx.fillRect(0, 0, w, h);
 
-    if (!mainSource || !mainClip) {
-      ctx.fillStyle = '#6c6c78';
-      ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('Import a video or click a demo clip to start editing', w / 2, h / 2);
+    if (!mainClip && !overlayEntries.length && !textClips.length && !stickerClips.length) {
       return;
-    }
-
-    // Combine clip color with active FX adjustment track clips
-    const mergedColor = { ...(mainClip.color || {}) };
-    for (const fx of effectClips) {
-      const k = Math.max(0, Math.min(1, Number(fx.strength ?? 0.75)));
-      const d = fx.colorDelta || {};
-      mergedColor.contrast = (mergedColor.contrast || 0) + (d.contrast || 0) * k;
-      mergedColor.saturation = (mergedColor.saturation || 0) + (d.saturation || 0) * k;
-      mergedColor.halation = Math.max(mergedColor.halation || 0, (d.halation || 0) * k);
-      mergedColor.spotlight = Math.max(mergedColor.spotlight || 0, (d.spotlight || 0) * k);
-      mergedColor.warmth = (mergedColor.warmth || 0) + (d.warmth || 0) * k;
     }
 
     const effectiveMode = forceAfterMode ? 'after' : viewMode;
     const bypass = effectiveMode === 'before';
 
-    // Render graded frame via WebGL2
-    const graded = this.glPass.renderToCanvas(
-      mainSource,
-      mainSrcW,
-      mainSrcH,
-      w,
-      h,
-      aspect,
-      mergedColor,
-      mainClip.retouch,
-      anchors,
-      bypass,
-    );
-
-    // TransitionIn calculation
-    let transAlpha = 1.0;
-    let transWipe = 1.0;
-    let transScale = 1.0;
-    let flashAmount = 0.0;
-    const localT = Math.max(0, timelineTime - mainClip.startTime);
-    const tDur = Math.max(0.15, Number(mainClip.transitionDuration || 0.45));
-    if (mainClip.transitionIn && mainClip.transitionIn !== 'none' && localT < tDur) {
-      const p = localT / tDur;
-      const eased = p * p * (3 - 2 * p);
-      if (mainClip.transitionIn === 'crossfade') transAlpha = eased;
-      else if (mainClip.transitionIn === 'wipe') transWipe = eased;
-      else if (mainClip.transitionIn === 'zoom') { transScale = 1.18 - 0.18 * eased; transAlpha = Math.min(1, eased * 1.4); }
-      else if (mainClip.transitionIn === 'flash') flashAmount = (1 - p) * 0.85;
-    }
-
-    const useCutout = !bypass && mainClip.cutout?.enabled && segMaskCanvas;
-
-    const paintMain = () => {
-      if (useCutout) {
-        // Background layer based on cutout mode
-        const cmode = mainClip.cutout.mode || 'blur';
-        if (cmode === 'solid') {
-          ctx.fillStyle = mainClip.cutout.bgColor || '#0e0b16';
-          ctx.fillRect(0, 0, w, h);
-        } else if (cmode === 'gradient') {
-          const g = ctx.createLinearGradient(0, 0, w, h);
-          g.addColorStop(0, '#140914');
-          g.addColorStop(0.5, '#591224');
-          g.addColorStop(1, '#090910');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, w, h);
-        } else {
-          ctx.save();
-          ctx.filter = 'blur(18px) brightness(0.75)';
-          this._drawTransformed(ctx, graded, w, h, mainClip.transform, 1.0, 1.08);
-          ctx.restore();
-        }
-        // Text behind subject!
-        this._drawTextLayer(ctx, textClips, w, h, true);
-
-        // Foreground subject cutout using segmentation mask
-        if (this.cutoutCanvas.width !== w || this.cutoutCanvas.height !== h) {
-          this.cutoutCanvas.width = w;
-          this.cutoutCanvas.height = h;
-        }
-        const cctx = this.cutoutCtx;
-        cctx.clearRect(0, 0, w, h);
-        cctx.globalCompositeOperation = 'source-over';
-        this._drawTransformed(cctx, graded, w, h, mainClip.transform, 1.0, transScale);
-        cctx.globalCompositeOperation = 'destination-in';
-        cctx.drawImage(segMaskCanvas, 0, 0, w, h);
-        cctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(this.cutoutCanvas, 0, 0, w, h);
-      } else {
-        // Even without live seg mask, still honor behindSubject text subtly when cutout off
-        this._drawTransformed(ctx, graded, w, h, mainClip.transform, (mainClip.opacity ?? 1.0) * transAlpha, transScale);
-        this._drawTextLayer(ctx, textClips, w, h, true);
+    // Handle solid Color Clip or normal Video/Image Clip on V1
+    if (mainClip) {
+      const mainLocalT = Math.max(0, timelineTime - (mainClip.startTime || 0));
+      const mainKf = evaluateClipKeyframes(mainClip, mainLocalT);
+      const effTf = { ...(mainClip.transform || {}) };
+      if (mainKf.scale !== undefined) effTf.scale = mainKf.scale;
+      if (mainKf.posX !== undefined) effTf.posX = mainKf.posX;
+      if (mainKf.posY !== undefined) effTf.posY = mainKf.posY;
+      if (mainKf.rotation !== undefined) effTf.rotation = mainKf.rotation;
+      let effOpacity = mainKf.opacity !== undefined ? mainKf.opacity : (mainClip.opacity ?? 1.0);
+      let animScale = 1.0;
+      if (mainClip.animIn && mainClip.animIn !== 'none' && mainLocalT < 0.5) {
+        const p = mainLocalT / 0.5;
+        const e = p * p * (3 - 2 * p);
+        if (mainClip.animIn === 'fade') effOpacity *= e;
+        else if (mainClip.animIn === 'pop') animScale = 0.72 + 0.28 * e;
+        else if (mainClip.animIn === 'slide_up') effTf.posY = Number(effTf.posY || 0) + (1 - e) * 0.14;
       }
-    };
 
-    if (transWipe < 0.999) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, w * transWipe, h);
-      ctx.clip();
-      paintMain();
-      ctx.restore();
-    } else {
-      paintMain();
+      if (mainClip.kind === 'color') {
+        ctx.fillStyle = mainClip.bgColor || '#0f172a';
+        ctx.fillRect(0, 0, w, h);
+        this._drawTextLayer(ctx, textClips, w, h, true, timelineTime);
+      } else if (mainSource) {
+        const mergedColor = { ...(mainClip.color || {}) };
+        for (const fx of effectClips) {
+          const k = Math.max(0, Math.min(1, Number(fx.strength ?? 0.75)));
+          const d = fx.colorDelta || {};
+          mergedColor.contrast = (mergedColor.contrast || 0) + (d.contrast || 0) * k;
+          mergedColor.saturation = (mergedColor.saturation || 0) + (d.saturation || 0) * k;
+          mergedColor.halation = Math.max(mergedColor.halation || 0, (d.halation || 0) * k);
+          mergedColor.spotlight = Math.max(mergedColor.spotlight || 0, (d.spotlight || 0) * k);
+          mergedColor.warmth = (mergedColor.warmth || 0) + (d.warmth || 0) * k;
+        }
+
+        const graded = this.glPass.renderToCanvas(
+          mainSource,
+          mainSrcW,
+          mainSrcH,
+          w,
+          h,
+          aspect,
+          mergedColor,
+          mainClip.retouch,
+          anchors,
+          bypass,
+        );
+
+        let transAlpha = 1.0;
+        let transWipe = 1.0;
+        let transScale = animScale;
+        let flashAmount = 0.0;
+        const localT = mainLocalT;
+        const tDur = Math.max(0.15, Number(mainClip.transitionDuration || 0.45));
+        if (mainClip.transitionIn && mainClip.transitionIn !== 'none' && localT < tDur) {
+          const p = localT / tDur;
+          const eased = p * p * (3 - 2 * p);
+          if (mainClip.transitionIn === 'crossfade') transAlpha = eased;
+          else if (mainClip.transitionIn === 'wipe') transWipe = eased;
+          else if (mainClip.transitionIn === 'zoom') { transScale *= (1.18 - 0.18 * eased); transAlpha = Math.min(1, eased * 1.4); }
+          else if (mainClip.transitionIn === 'flash') flashAmount = (1 - p) * 0.85;
+        }
+
+        const useCutout = !bypass && mainClip.cutout?.enabled && segMaskCanvas;
+        const paintMain = () => {
+          if (useCutout) {
+            const cmode = mainClip.cutout.mode || 'blur';
+            if (cmode === 'solid') {
+              ctx.fillStyle = mainClip.cutout.bgColor || '#0e0b16';
+              ctx.fillRect(0, 0, w, h);
+            } else if (cmode === 'gradient') {
+              const g = ctx.createLinearGradient(0, 0, w, h);
+              g.addColorStop(0, '#101426');
+              g.addColorStop(0.5, '#1e3a5f');
+              g.addColorStop(1, '#090a0d');
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, w, h);
+            } else {
+              ctx.save();
+              ctx.filter = 'blur(18px) brightness(0.75)';
+              this._drawTransformed(ctx, graded, w, h, effTf, 1.0, 1.08);
+              ctx.restore();
+            }
+            this._drawTextLayer(ctx, textClips, w, h, true, timelineTime);
+            if (this.cutoutCanvas.width !== w || this.cutoutCanvas.height !== h) {
+              this.cutoutCanvas.width = w;
+              this.cutoutCanvas.height = h;
+            }
+            const cctx = this.cutoutCtx;
+            cctx.clearRect(0, 0, w, h);
+            cctx.globalCompositeOperation = 'source-over';
+            this._drawTransformed(cctx, graded, w, h, effTf, 1.0, transScale);
+            cctx.globalCompositeOperation = 'destination-in';
+            cctx.drawImage(segMaskCanvas, 0, 0, w, h);
+            cctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(this.cutoutCanvas, 0, 0, w, h);
+          } else {
+            this._drawTransformed(ctx, graded, w, h, effTf, effOpacity * transAlpha, transScale);
+            this._drawTextLayer(ctx, textClips, w, h, true, timelineTime);
+          }
+        };
+
+        if (transWipe < 0.999) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, w * transWipe, h);
+          ctx.clip();
+          paintMain();
+          ctx.restore();
+        } else {
+          paintMain();
+        }
+
+        if (flashAmount > 0.01) {
+          ctx.fillStyle = `rgba(255,255,255,${flashAmount.toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
     }
 
-    if (flashAmount > 0.01) {
-      ctx.fillStyle = `rgba(255,255,255,${flashAmount.toFixed(3)})`;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    // V2 Overlay / PIP Clips
+    // Dynamic V2..Vn Overlay / PIP Clips (supports blendMode & keyframes)
     for (const ov of overlayEntries) {
       if (!ov.source || !ov.clip) continue;
-      this._drawTransformed(ctx, ov.source, w, h, ov.clip.transform, ov.clip.opacity ?? 0.92, 1.0);
+      const ovKf = evaluateClipKeyframes(ov.clip, Math.max(0, timelineTime - (ov.clip.startTime || 0)));
+      const ovTf = { ...(ov.clip.transform || {}) };
+      if (ovKf.scale !== undefined) ovTf.scale = ovKf.scale;
+      if (ovKf.posX !== undefined) ovTf.posX = ovKf.posX;
+      if (ovKf.posY !== undefined) ovTf.posY = ovKf.posY;
+      if (ovKf.rotation !== undefined) ovTf.rotation = ovKf.rotation;
+      const ovOp = ovKf.opacity !== undefined ? ovKf.opacity : (ov.clip.opacity ?? 0.94);
+      ctx.save();
+      const bm = ov.clip.blendMode || 'normal';
+      ctx.globalCompositeOperation = bm === 'normal' ? 'source-over' : bm;
+      this._drawTransformed(ctx, ov.source, w, h, ovTf, ovOp, 1.0);
+      ctx.restore();
     }
 
-    // Foreground Text / Stickers
-    this._drawTextLayer(ctx, textClips, w, h, false);
+    // Stickers & Shapes
+    this._drawStickers(ctx, stickerClips, w, h, timelineTime, totalDuration);
 
-    // Split curtain: left half shows original ungraded frame
-    if (effectiveMode === 'split') {
+    // Foreground Text / Captions
+    this._drawTextLayer(ctx, textClips, w, h, false, timelineTime);
+
+    // Split Curtain
+    if (effectiveMode === 'split' && mainSource && mainClip && mainClip.kind !== 'color') {
       const splitPx = Math.round(w * Math.max(0.05, Math.min(0.95, splitX)));
       if (this.rawPass.width !== w || this.rawPass.height !== h) {
         this.rawPass.width = w;
