@@ -1,0 +1,281 @@
+/* ==========================================================================
+   Lumina Studio — Unified 56px 3-Zone Studio Header (Single Source of Truth)
+   Strict Zero-Overlap Flexbox Layout:
+     .sh-left   (flex: 0 0 auto) : Brand icon + 1-line title (+ tiny pill)
+     .sh-center (flex: 1 1 auto; min-width: 0) : Centered scrollable tab bar
+     .sh-right  (flex: 0 0 auto) : Uniform 32px action controls (Lang, VIP, etc.)
+   ========================================================================== */
+
+.studio-header {
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  width: 100%;
+  padding: 0 16px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  flex-wrap: nowrap !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+}
+
+.studio-header > .sh-left {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.studio-header > .sh-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.studio-header > .sh-center::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-header > .sh-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
+/* Single-Line Brand */
+.sh-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.studio-header .sh-brand-mark,
+.studio-header .brand-mark {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  border-radius: 7px !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+.studio-header .sh-brand-mark svg,
+.studio-header .brand-mark svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.studio-header .sh-brand-name,
+.studio-header .brand-name {
+  margin: 0 !important;
+  font-family: var(--font-ui) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.02em !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.studio-header .sh-hw-pill {
+  font-family: var(--font-ui) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+/* Center Navigation Tabs */
+.studio-header .suite-switcher {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding: 3px !important;
+  border-radius: 999px !important;
+  flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.studio-header .suite-link {
+  height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  font-family: var(--font-ui) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  text-decoration: none !important;
+}
+
+/* Right Controls: Uniform 32px Height, Strict UI Font, Zero Wrapping */
+.studio-header .sh-right button,
+.studio-header .sh-right select,
+.studio-header .sh-right a.sh-btn,
+.studio-header .sh-right label.sh-btn,
+.studio-header .sh-right label.btn-upload {
+  height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  font-family: var(--font-ui) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  text-transform: none !important;
+}
+
+.studio-header .sh-right .tb-icon,
+.studio-header .sh-right .sh-icon-only {
+  width: 32px !important;
+  min-width: 32px !important;
+  padding: 0 !important;
+}
+
+.studio-header .sh-right .vip-badge,
+.studio-header .sh-right .vip-status-badge {
+  height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  font-family: var(--font-ui) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.studio-header .sh-right .badge-timer {
+  font-family: var(--font-ui) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding-left: 6px !important;
+  margin-left: 2px !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.studio-header .sh-right .lang-select,
+.studio-header .sh-right .ctrl-select {
+  height: 32px !important;
+  padding: 0 8px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  width: auto !important;
+  min-width: 54px !important;
+}
+
+.studio-header .sh-right svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Video Editor Secondary Project Sub-bar (38px cleanly below the 56px Header) */
+.project-subbar {
+  height: 38px;
+  min-height: 38px;
+  max-height: 38px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #0D0F14;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.project-subbar::-webkit-scrollbar { display: none; }
+.psb-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Responsive Compaction — Guaranteed Zero Overlap at 1024px, 1280px, 1440px */
+@media (max-width: 1360px) {
+  .studio-header {
+    gap: 10px !important;
+    padding: 0 12px !important;
+  }
+  .studio-header .suite-link {
+    padding: 0 9px !important;
+  }
+  .studio-header .sh-right {
+    gap: 6px !important;
+  }
+  .studio-header .sh-right button,
+  .studio-header .sh-right label.btn-upload {
+    padding: 0 9px !important;
+  }
+  .sh-compact-hide {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .studio-header {
+    gap: 8px !important;
+    padding: 0 10px !important;
+  }
+  .studio-header .suite-link {
+    padding: 0 7px !important;
+    font-size: 12px !important;
+  }
+  .studio-header .sh-right button,
+  .studio-header .sh-right select,
+  .studio-header .sh-right label.btn-upload {
+    padding: 0 7px !important;
+    font-size: 12px !important;
+  }
+  .sh-compact-sm-hide {
+    display: none !important;
+  }
+}

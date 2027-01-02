@@ -345,14 +345,23 @@ export function applyLanguage(lang) {
 
 export function initI18n() {
   const sel = document.getElementById('lang-select');
-  if (sel) {
+  const mq = window.matchMedia ? window.matchMedia('(max-width: 1360px)') : null;
+  const renderOptions = (activeCode) => {
+    if (!sel) return;
+    const compact = Boolean(mq && mq.matches);
     sel.innerHTML = SUPPORTED_LANGUAGES
-      .map((l) => `<option value="${l.code}">${l.label}</option>`)
+      .map((l) => `<option value="${l.code}">${compact ? l.code.toUpperCase() : l.label}</option>`)
       .join('');
-    sel.addEventListener('change', () => applyLanguage(sel.value));
-  }
+    sel.value = activeCode;
+  };
   const initial = detectInitialLanguage();
-  if (sel) sel.value = initial;
+  if (sel) {
+    renderOptions(initial);
+    sel.addEventListener('change', () => applyLanguage(sel.value));
+    if (mq && typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', () => renderOptions(sel.value || initial));
+    }
+  }
   applyLanguage(initial);
   return initial;
 }

@@ -12,35 +12,30 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/variables.css?v=7" />
   <link rel="stylesheet" href="../shared/typography.css?v=1" />
-  <link rel="stylesheet" href="./css/studio.css?v=7" />
+  <link rel="stylesheet" href="./css/studio.css?v=8" />
+  <link rel="stylesheet" href="../shared/header.css?v=1" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Console Header -->
-    <header class="console-header">
-      <div class="brand-group">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="2.5" width="6" height="11" rx="3" />
-            <path d="M5 11.5a7 7 0 0 0 14 0" />
-            <line x1="12" y1="18.5" x2="12" y2="21.5" />
-            <line x1="8.5" y1="21.5" x2="15.5" y2="21.5" />
-            <line x1="10.5" y1="6" x2="13.5" y2="6" />
-            <line x1="10.5" y1="9" x2="13.5" y2="9" />
-          </svg>
-        </div>
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <h1 class="brand-name">VelvetMic</h1>
-            <span class="brand-hw-tag">MK-I Console</span>
+    <!-- Unified 56px 3-Zone Studio Header -->
+    <header class="console-header studio-header">
+      <div class="sh-left">
+        <a href="../" class="sh-brand" aria-label="VelvetMic Home">
+          <div class="brand-mark sh-brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2.5" width="6" height="11" rx="3" />
+              <path d="M5 11.5a7 7 0 0 0 14 0" />
+              <line x1="12" y1="18.5" x2="12" y2="21.5" />
+              <line x1="8.5" y1="21.5" x2="15.5" y2="21.5" />
+            </svg>
           </div>
-          <p class="brand-value-prop">
-            Raw Phone Vocal &rarr; Studio Live Session<span class="dot">&bull;</span>Free Clean WAV (No Watermark)<span class="dot">&bull;</span>$1.99 Lifetime Studio VIP
-          </p>
-        </div>
+          <h1 class="brand-name sh-brand-name">VelvetMic</h1>
+        </a>
+        <span class="brand-hw-tag sh-hw-pill sh-compact-sm-hide">MK-I</span>
       </div>
 
-              <nav class="suite-switcher" aria-label="Switch studio tool">
+      <div class="sh-center">
+        <nav class="suite-switcher" aria-label="Switch studio tool">
           <a href="../" class="suite-link">Hub</a>
           <a href="../photo/" class="suite-link">Photo 3D</a>
           <a href="../vocal/" class="suite-link active">Vocal AI</a>
@@ -48,22 +43,22 @@
           <a href="../video/" class="suite-link">Video</a>
           <a href="../deconstruct/" class="suite-link">Deconstruct</a>
         </nav>
-      <div class="header-actions">
+      </div>
+
+      <div class="sh-right header-actions">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
-        <button id="btn-toggle-vocal-pro" type="button" class="btn-ghost vp-toggle-btn">&#9835; Pro Rec &amp; AI Video</button>
+        <button id="btn-toggle-vocal-pro" type="button" class="btn-ghost vp-toggle-btn" title="Open Pro Recorder & AI Video Pipeline">&#9835; Pro Rec</button>
         <button id="vipStatusBadge" type="button" class="vip-status-badge" title="View or unlock Lifetime VIP Studio Pass">
           <span class="led led--amber" id="vipBadgeLed"></span>
           <span id="vipBadgeLabel">VIP Locked</span>
-          <span class="badge-timer" id="vipBadgeTimer">$1.99 Lifetime</span>
+          <span class="badge-timer sh-compact-hide" id="vipBadgeTimer">$1.99</span>
         </button>
-
-        <button id="openStatsBtn" type="button" class="btn-ghost" title="View live VelvetMic studio stats">
+        <button id="openStatsBtn" type="button" class="btn-ghost sh-icon-only" title="View live VelvetMic studio stats" aria-label="Stats">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="20" x2="18" y2="10" />
             <line x1="12" y1="20" x2="12" y2="4" />
             <line x1="6" y1="20" x2="6" y2="14" />
           </svg>
-          Stats
         </button>
       </div>
     </header>
