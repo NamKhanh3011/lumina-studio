@@ -3,183 +3,290 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Lumina Studio — 3-in-1 Photo 3D, Vocal AI &amp; Video Cinema Suite</title>
-  <meta name="description" content="Three creator tools in one studio. Rescue dark photos with 3D studio light & f/1.4 DSLR bokeh, master phone vocals to 24-bit studio quality, and color grade cinema video at 60fps. Free clean exports • $1.99 Lifetime All-Access VIP.">
-  <meta name="theme-color" content="#0b0c0e">
+  <title>Lumina Studio — Flagship Photo, Video &amp; Vocal Studio</title>
+  <meta name="description" content="Pure-black creative studio for 3D Photo Relighting, Beauty & Blush, Magic Eraser, Outfit Studio, 60fps Cinema Video, Collage & 24-Bit Vocals. Free exports • $1.99 Lifetime VIP.">
+  <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/favicon.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="./hub.css?v=3">
+  <link rel="stylesheet" href="./hub.css?v=4">
 </head>
 <body>
-  <div class="hub-shell">
-    <header class="hub-header">
-      <div class="hub-brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"></circle>
-            <circle cx="12" cy="12" r="3.2"></circle>
-            <line x1="12" y1="3" x2="14.5" y2="9.2"></line>
-            <line x1="20.2" y1="15.8" x2="14.6" y2="13.8"></line>
-            <line x1="5.2" y1="17.8" x2="10.4" y2="14.7"></line>
-          </svg>
-        </div>
-        <div>
-          <div class="brand-name">Lumina<span> Studio</span></div>
-          <div class="brand-tag">Photo 3D &bull; Vocal AI &bull; Video Cinema</div>
-        </div>
+  <div class="meitu-shell">
+    <!-- Minimal Flagship Top Bar -->
+    <header class="meitu-topbar">
+      <div class="search-pill">
+        <svg class="search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7.5"></circle>
+          <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+        </svg>
+        <input id="hub-search-input" type="search" placeholder="Search tools &amp; looks" aria-label="Search tools and looks" autocomplete="off">
       </div>
 
-      <div class="hub-actions">
+      <div class="topbar-right">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
-        <button id="hub-install-btn" class="btn-pill" type="button">Install App</button>
-        <button id="hub-stats-btn" class="btn-pill" type="button">Stats</button>
-        <button id="hub-vip-btn" class="btn-vip-badge" type="button">
-          <span class="dot" aria-hidden="true"></span>
-          <span id="hub-vip-label">$1.99 Lifetime VIP</span>
+        <button id="hub-vip-btn" class="vip-diamond-btn" type="button" title="Lifetime All-Access VIP">
+          <span class="diamond-glow" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+              <polygon points="6 3 18 3 22 9 12 21 2 9"></polygon>
+              <line x1="2" y1="9" x2="22" y2="9"></line>
+              <polyline points="12 21 8.5 9 12 3 15.5 9 12 21"></polyline>
+            </svg>
+          </span>
+          <span id="hub-vip-label" class="vip-pill-text">$1.99 VIP</span>
         </button>
       </div>
     </header>
 
-    <main class="hub-main">
-      <section class="hero">
-        <div class="hero-eyebrow">3-in-1 Studio &bull; Zero Subscriptions &bull; Zero Watermarks</div>
-        <h1>Pro <span>Photo</span>, <span>Vocal</span> &amp; <span class="accent-video">Video</span> in Your Browser.</h1>
-        <p class="hero-sub">
-          Free clean exports with zero watermarks on all 3 tools. Pay <strong>$1.99 once</strong> to unlock <strong>4K 3D Photos</strong>, <strong>24-Bit Stereo Vocals</strong>, and <strong>4K/60fps Cinema Video</strong> forever.
-        </p>
-      </section>
+    <main class="meitu-main">
+      <!-- ── TAB 1: HOME (Meitu Signature Burgundy Tiles + Clean Line-Art Grid) ── -->
+      <section id="view-home" class="tab-view">
+        <!-- Hero 2-Tile Burgundy Row -->
+        <div class="hero-tiles">
+          <a class="ruby-tile hero-tile" href="./photo/">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 4l5 5"></path>
+              <path d="M4 20l11-11"></path>
+              <path d="M13 6l5 5"></path>
+              <path d="M4 4v2M3 5h2M19 16v2M18 17h2M9 3v1.5M8.25 3.75H9.75"></path>
+            </svg>
+            <span>Photo</span>
+          </a>
 
-      <section class="suite-grid" aria-label="Studio tools">
-        <a class="tool-card photo-card" href="./photo/">
-          <div class="card-media">
-            <img src="./photo/samples/backlit_portrait.jpg" alt="Photo 3D Darkroom preview" loading="eager">
-            <div class="card-media-overlay"></div>
-            <span class="card-pill brass">WebGL2 60fps &bull; f/1.4</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2>Photo 3D Darkroom</h2>
-              <span class="card-sub-tag">Lumina3D</span>
-            </div>
-            <p class="card-desc">
-              Rescue dark, backlit, grainy phone photos with draggable 3D studio light rigs, optical DSLR bokeh, and cinema film LUTs.
-            </p>
-            <ul class="card-features">
-              <li><strong>Free:</strong> Shadow rescue, OCR crisp, AI Face Fix &amp; IG/FB formats</li>
-              <li><strong>VIP:</strong> Up to 24 MP (6400p) + 12 viral looks + 5 3D rigs + JPG/PNG/WebP</li>
-            </ul>
-            <div class="card-cta brass-cta">
-              <span>Open Photo 3D Darkroom</span>
-              <span aria-hidden="true">&rarr;</span>
-            </div>
-          </div>
-        </a>
-
-        <a class="tool-card vocal-card" href="./vocal/">
-          <div class="card-media vocal-visual">
-            <div class="meter-bars" aria-hidden="true">
-              <span style="--h:38%"></span><span style="--h:64%"></span><span style="--h:82%"></span>
-              <span style="--h:55%"></span><span style="--h:94%"></span><span style="--h:70%"></span>
-              <span style="--h:88%"></span><span style="--h:46%"></span><span style="--h:76%"></span>
-              <span style="--h:60%"></span><span style="--h:90%"></span><span style="--h:52%"></span>
-              <span style="--h:68%"></span><span style="--h:40%"></span><span style="--h:78%"></span>
-              <span style="--h:58%"></span>
-            </div>
-            <div class="vocal-badge-row">
-              <span class="card-pill emerald">Web Audio A/B/C &bull; 24-Bit</span>
-              <span class="card-pill muted">U87 Tube &bull; Pitch Polish</span>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2>Vocal Studio Console</h2>
-              <span class="card-sub-tag">VelvetMic</span>
-            </div>
-            <p class="card-desc">
-              Turn noisy bedroom phone singing, voiceovers, or video clips into warm studio live sessions with real-time A/B/C monitoring.
-            </p>
-            <ul class="card-features">
-              <li><strong>Free:</strong> STFT denoise, EQ, leveling &amp; Clean 16-bit WAV</li>
-              <li><strong>VIP:</strong> Unlimited 24-bit Stereo WAV, pitch polish &amp; 5 rooms</li>
-            </ul>
-            <div class="card-cta emerald-cta">
-              <span>Open Vocal Studio</span>
-              <span aria-hidden="true">&rarr;</span>
-            </div>
-          </div>
-        </a>
-
-        <a class="tool-card video-card" href="./video/">
-          <div class="card-media video-visual">
-            <div class="filmstrip" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span><span></span>
-            </div>
-            <div class="video-scope" aria-hidden="true">
-              <div class="scope-bar b1"></div>
-              <div class="scope-bar b2"></div>
-              <div class="scope-bar b3"></div>
-            </div>
-            <div class="vocal-badge-row">
-              <span class="card-pill crimson">WebGL2 60fps &bull; 4K LUT</span>
-              <span class="card-pill muted">Halation &bull; 2.39:1</span>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h2>Video Cinema Studio</h2>
-              <span class="card-sub-tag">CineGrade</span>
-            </div>
-            <p class="card-desc">
-              Color grade dark vlogs &amp; reels at 60fps with split Before/After curtain, 35mm halation glow, voice cleanup, trimming &amp; cinema bars.
-            </p>
-            <ul class="card-features">
-              <li><strong>Free:</strong> Shadow rescue, 12 viral presets, IG/FB crops, trim &amp; Clean HD</li>
-              <li><strong>VIP:</strong> 4K/60fps Master, Halation, MP/FPS/Bitrate &amp; Frame Grab</li>
-            </ul>
-            <div class="card-cta crimson-cta">
-              <span>Open Video Cinema Studio</span>
-              <span aria-hidden="true">&rarr;</span>
-            </div>
-          </div>
-        </a>
-      </section>
-
-      <section class="bundle-bar">
-        <div class="bundle-copy">
-          <div class="bundle-title">One Lifetime Key Unlocks All 3 Studios Forever</div>
-          <div class="bundle-sub">Pay <strong>$1.99 once</strong> instead of $29.97/week photo, audio &amp; video subscriptions. Instant unlock on this browser &amp; PWA.</div>
+          <a class="ruby-tile hero-tile" href="./video/">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+              <line x1="8" y1="5" x2="6.5" y2="10"></line>
+              <line x1="14" y1="5" x2="12.5" y2="10"></line>
+              <polygon points="10.5 13 15 15 10.5 17 10.5 13" fill="currentColor" stroke="none"></polygon>
+            </svg>
+            <span>Edit Video</span>
+          </a>
         </div>
-        <button id="hub-unlock-cta" class="btn-unlock-lg" type="button">
-          Unlock All-Access Lifetime VIP &mdash; $1.99
-        </button>
+
+        <!-- Secondary 4-Tile Burgundy Row -->
+        <div class="sub-tiles">
+          <a class="ruby-tile sub-tile" href="./photo/?tool=beauty">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a5.5 5.5 0 0 0-5.5 5.5c0 2 .8 3.6 1.5 4.8-.8 2.2-1.8 4.4-1.8 6.7"></path>
+              <path d="M12 3a5.5 5.5 0 0 1 5.5 5.5c0 2-.8 3.6-1.5 4.8.8 2.2 1.8 4.4 1.8 6.7"></path>
+              <circle cx="15.5" cy="11.5" r="1.2" fill="currentColor" stroke="none"></circle>
+            </svg>
+            <span>Beautify</span>
+          </a>
+
+          <button id="btn-open-collage" class="ruby-tile sub-tile" type="button">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2.5"></rect>
+              <line x1="12" y1="3" x2="10" y2="21"></line>
+              <line x1="11.1" y1="11" x2="21" y2="11"></line>
+            </svg>
+            <span>Collage</span>
+          </button>
+
+          <a class="ruby-tile sub-tile" href="./vocal/">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+              <path d="M5 11.5a7 7 0 0 0 14 0"></path>
+              <line x1="12" y1="18.5" x2="12" y2="21"></line>
+            </svg>
+            <span>Vocal AI</span>
+          </a>
+
+          <a class="ruby-tile sub-tile" href="./video/?tool=beauty">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="9" r="5"></circle>
+              <path d="M5 20a7 7 0 0 1 11-5.6"></path>
+              <polygon points="17 15.5 21 17.5 17 19.5 17 15.5" fill="currentColor" stroke="none"></polygon>
+            </svg>
+            <span>Video Retouch</span>
+          </a>
+        </div>
+
+        <!-- Clean 4-Column Quick-Action Line-Art Grid (Pure OLED Black) -->
+        <div id="quick-tools-grid" class="icon-grid" aria-label="Studio quick actions">
+          <a class="icon-action" href="./photo/?tool=face" data-search="ai face fix gemini restore anti drift identity">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M20 8V6a2 2 0 0 0-2-2h-2M4 16v2a2 2 0 0 0 2 2h2M20 16v2a2 2 0 0 1-2 2h-2"></path><circle cx="9.5" cy="10.5" r="0.9" fill="currentColor"></circle><circle cx="14.5" cy="10.5" r="0.9" fill="currentColor"></circle><path d="M9.5 14.5c.8 1 4.2 1 5 0"></path></svg></span>
+            <span>AI Face Fix</span>
+          </a>
+          <a class="icon-action" href="./photo/?tool=sharpen" data-search="hd enhancer sharpen crisp detail upscale 4k">
+            <span class="ico-ring hd-badge"><span>HD</span></span>
+            <span>HD Enhancer</span>
+          </a>
+          <a class="icon-action" href="./photo/?tool=erase" data-search="magic eraser remove object delete clean">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16a2 2 0 0 1 0-2.8L13.2 3a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L11.8 20"></path><line x1="6.5" y1="10" x2="14" y2="17.5"></line></svg></span>
+            <span>Magic Eraser</span>
+          </a>
+          <a class="icon-action" href="./photo/?tool=outfit" data-search="outfit studio clothes suit dress style change">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l4 3 4-3 4 3-2 4-2-1v10H8V10l-2 1-2-4z"></path></svg></span>
+            <span>Outfit Studio</span>
+          </a>
+          <a class="icon-action" href="./photo/?tool=relight" data-search="3d relight studio light orb shadow golden hour">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"></circle><line x1="12" y1="2.5" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="21.5"></line><line x1="2.5" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="21.5" y2="12"></line><line x1="5.3" y1="5.3" x2="7.1" y2="7.1"></line><line x1="16.9" y1="16.9" x2="18.7" y2="18.7"></line></svg></span>
+            <span>3D Relight</span>
+          </a>
+          <a class="icon-action" href="./photo/?tool=bokeh" data-search="dslr bokeh lens blur aperture f1.4 film">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="3"></circle><line x1="12" y1="3.5" x2="14.6" y2="9.3"></line><line x1="19.8" y1="15.5" x2="14.6" y2="13.5"></line><line x1="5.2" y1="17.2" x2="10.2" y2="14.5"></line></svg></span>
+            <span>f/1.4 Bokeh</span>
+          </a>
+          <a class="icon-action" href="./photo/?tool=social" data-search="social format instagram facebook tiktok ratio mp webp png">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="M8 9h8M8 13h5"></path><circle cx="16.5" cy="14.5" r="1.5"></circle></svg></span>
+            <span>Social Format</span>
+          </a>
+          <a class="icon-action" href="./vocal/" data-search="vocal audio studio denoise 24bit wav pitch">
+            <span class="ico-ring"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"></line><line x1="8" y1="6" x2="8" y2="18"></line><line x1="12" y1="3" x2="12" y2="21"></line><line x1="16" y1="7" x2="16" y2="17"></line><line x1="20" y1="10" x2="20" y2="14"></line></svg></span>
+            <span>24-Bit Vocal</span>
+          </a>
+        </div>
+
+        <!-- Luxury Editorial Banner -->
+        <section class="editorial-section">
+          <div class="section-eyebrow">LUMINA LIFETIME PASS</div>
+          <button id="hub-unlock-cta" class="editorial-banner" type="button">
+            <img src="./photo/samples/backlit_portrait.jpg" alt="Lumina Studio flagship relighting preview" loading="eager">
+            <div class="editorial-overlay"></div>
+            <div class="editorial-copy">
+              <div class="editorial-kicker">ALL-ACCESS &bull; ONE-TIME</div>
+              <div class="editorial-headline">4K Photo, Cinema Video &amp; 24-Bit Vocal</div>
+              <div class="editorial-sub">Pay <strong>$1.99 once</strong> &bull; Zero subscriptions &bull; Zero watermarks</div>
+            </div>
+            <span class="editorial-pill">$1.99</span>
+          </button>
+        </section>
+
+        <!-- Horizontal Flash Filters Strip -->
+        <section class="editorial-section">
+          <div class="section-row-head">
+            <div class="section-eyebrow">FLASH FILTERS</div>
+            <button id="btn-see-all-looks" class="text-link-btn" type="button">Discover &rarr;</button>
+          </div>
+          <div id="flash-filter-strip" class="flash-strip"></div>
+        </section>
+      </section>
+
+      <!-- ── TAB 2: DISCOVER (12 Curated Lookbook Cards with Live Preview & Try) ── -->
+      <section id="view-discover" class="tab-view hidden">
+        <div class="discover-subtabs">
+          <button class="subtab-pill active" type="button" data-filter="trending">Trending</button>
+          <button class="subtab-pill" type="button" data-filter="favorites">Favorites</button>
+        </div>
+        <div id="discover-grid" class="discover-grid"></div>
+      </section>
+
+      <!-- ── TAB 3: COLLAGE & PICSTRIP (Interactive Multi-Photo Canvas Maker) ── -->
+      <section id="view-collage" class="tab-view hidden">
+        <div class="collage-head">
+          <div id="collage-mode-tabs" class="collage-mode-tabs">
+            <button class="mode-tab active" type="button" data-mode="templates">Templates</button>
+            <button class="mode-tab" type="button" data-mode="picstrip">PicStrip</button>
+          </div>
+          <button id="btn-collage-save" class="save-white-pill" type="button">Save Collage</button>
+        </div>
+
+        <div id="collage-ratio-row" class="ratio-pill-row">
+          <button class="ratio-pill active" type="button" data-ratio="4:5">4:5</button>
+          <button class="ratio-pill" type="button" data-ratio="3:4">3:4</button>
+          <button class="ratio-pill" type="button" data-ratio="1:1">1:1</button>
+          <button class="ratio-pill" type="button" data-ratio="4:3">4:3</button>
+          <button class="ratio-pill" type="button" data-ratio="9:16">9:16</button>
+        </div>
+
+        <div class="collage-stage">
+          <canvas id="collage-canvas" width="900" height="1125"></canvas>
+        </div>
+
+        <div class="collage-controls">
+          <button id="btn-collage-upload" class="btn-outline-pill" type="button">+ Add Photos</button>
+          <input id="collage-file-input" type="file" accept="image/*" multiple class="hidden">
+          <label class="mini-range">Gap <input id="sl-collage-gap" type="range" min="0" max="36" value="14"></label>
+          <label class="mini-range">Radius <input id="sl-collage-radius" type="range" min="0" max="40" value="14"></label>
+          <div id="collage-bg-group" class="bg-swatches" role="group" aria-label="Collage background color">
+            <button class="bg-dot active" type="button" data-bg="#000000" style="background:#000000" title="OLED Black"></button>
+            <button class="bg-dot" type="button" data-bg="#f5f5f5" style="background:#f5f5f5" title="Studio White"></button>
+            <button class="bg-dot" type="button" data-bg="#f3eee6" style="background:#f3eee6" title="Editorial Cream"></button>
+            <button class="bg-dot" type="button" data-bg="#4f0e14" style="background:#4f0e14" title="Signature Burgundy"></button>
+          </div>
+        </div>
+
+        <div id="collage-layout-grid" class="layout-icon-grid" aria-label="Collage layout templates"></div>
+      </section>
+
+      <!-- ── TAB 4: ME (Lifetime VIP Key, Unified Telemetry & PWA Install) ── -->
+      <section id="view-me" class="tab-view hidden">
+        <div class="me-card vip-card">
+          <div class="me-card-eyebrow">LUMINA STUDIO ACCOUNT</div>
+          <h2 id="me-vip-status">Free Tier &bull; Zero Watermarks</h2>
+          <p class="me-card-sub">One $1.99 Lifetime Key unlocks 24 MP Photo Masters, 4K/60fps Cinema Video, and 24-Bit Stereo Vocals forever.</p>
+          <div class="me-btn-row">
+            <button id="btn-me-unlock" class="btn-ruby-lg" type="button">Unlock Lifetime VIP &mdash; $1.99</button>
+            <button id="hub-install-btn" class="btn-outline-pill" type="button">Install App</button>
+          </div>
+        </div>
+
+        <div class="me-card">
+          <div class="section-row-head">
+            <div class="me-card-eyebrow">LIVE TELEMETRY</div>
+            <button id="hub-stats-btn" class="text-link-btn" type="button">Refresh</button>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box"><span>Total Passes</span><strong id="hub-stat-passes">&mdash;</strong></div>
+            <div class="stat-box"><span>Active Lifetime</span><strong id="hub-stat-active" class="emerald">&mdash;</strong></div>
+            <div class="stat-box"><span>Revenue (USD)</span><strong id="hub-stat-rev" class="pink">&mdash;</strong></div>
+            <div class="stat-box"><span>VIP Exports</span><strong id="hub-stat-exports">&mdash;</strong></div>
+          </div>
+        </div>
+
+        <div class="me-card">
+          <div class="me-card-eyebrow">QUICK LAUNCH STUDIOS</div>
+          <div class="studio-links-list">
+            <a href="./photo/">Photo 3D &amp; Beauty Studio <span>&rarr;</span></a>
+            <a href="./video/">Video Cinema Studio 60fps <span>&rarr;</span></a>
+            <a href="./vocal/">Vocal AI 24-Bit Console <span>&rarr;</span></a>
+          </div>
+        </div>
       </section>
     </main>
 
-    <footer class="hub-footer">
-      <span>Lumina Studio &bull; 3-in-1 Zero Watermarks &bull; Installable PWA</span>
-      <span class="mono">Photo 4K + Vocal 24-Bit + Video 4K</span>
-    </footer>
+    <!-- Fixed OLED 4-Tab Bottom Navigation Bar -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Primary navigation">
+      <button class="bnav-btn active" type="button" data-tab="home">
+        <span>Home</span>
+        <i class="bnav-indicator"></i>
+      </button>
+      <button class="bnav-btn" type="button" data-tab="discover">
+        <span>Discover</span>
+        <i class="bnav-indicator"></i>
+      </button>
+      <button class="bnav-btn" type="button" data-tab="collage">
+        <span>Collage</span>
+        <i class="bnav-indicator"></i>
+      </button>
+      <button class="bnav-btn" type="button" data-tab="me">
+        <span>Me</span>
+        <i class="bnav-indicator"></i>
+      </button>
+    </nav>
   </div>
 
-  <!-- Shared Checkout Modal -->
+  <!-- Shared Lifetime VIP Checkout Modal -->
   <div id="hub-checkout-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hub-checkout-title">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <div class="modal-eyebrow">3-in-1 Lifetime License</div>
-          <h3 id="hub-checkout-title">Unlock Photo 4K + Vocal 24-Bit + Video 4K</h3>
+          <div class="modal-eyebrow">3-in-1 Lifetime Pass</div>
+          <h3 id="hub-checkout-title">Unlock Photo, Video &amp; Vocal Forever</h3>
         </div>
         <button id="hub-close-checkout" class="modal-close" type="button" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="compare-grid">
           <div class="cmp-box muted">
-            <span class="cmp-label">3 Separate Apps</span>
+            <span class="cmp-label">Other Apps</span>
             <strong>$29.97<small>/wk</small></strong>
-            <span class="cmp-note">Recurring subscriptions</span>
+            <span class="cmp-note">Auto-renewing traps</span>
           </div>
           <div class="cmp-box active">
             <span class="cmp-label">Lumina Studio VIP</span>
@@ -188,45 +295,23 @@
           </div>
         </div>
         <ul class="perk-list">
-          <li>&#10003; Unlimited <strong>4K Ultra-HD (3840p)</strong> 3D relit photo exports</li>
-          <li>&#10003; Unlimited <strong>24-Bit Stereo WAV</strong> + Pitch Polish vocal masters</li>
-          <li>&#10003; Unlimited <strong>4K/60fps Cinema Video</strong> + 6 LUTs, Halation &amp; 2.39:1</li>
-          <li>&#10003; Single lifetime key synced across all 3 tools</li>
+          <li>&#10003; Unlimited <strong>24 MP Photo Masters</strong> + 3D Relight &amp; Outfit Studio</li>
+          <li>&#10003; Unlimited <strong>4K/60fps Cinema Video</strong> + 12 Viral Looks</li>
+          <li>&#10003; Unlimited <strong>24-Bit Stereo WAV</strong> + Pitch Polish Vocals</li>
         </ul>
         <form id="hub-checkout-form">
           <label for="hub-email">Receipt &amp; License Email</label>
           <input id="hub-email" type="email" placeholder="creator@studio.com" value="creator@luminastudio.app" required>
-          <button id="hub-checkout-submit" class="btn-unlock-lg full" type="submit">
+          <button id="hub-checkout-submit" class="btn-ruby-lg full" type="submit">
             Unlock All-Access Lifetime VIP &mdash; $1.99
           </button>
         </form>
-        <p class="modal-note">One-time purchase &mdash; zero monthly fees, zero renewal traps.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Stats Modal -->
-  <div id="hub-stats-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hub-stats-title">
-    <div class="modal-card">
-      <div class="modal-head">
-        <div>
-          <div class="modal-eyebrow">Unified Telemetry</div>
-          <h3 id="hub-stats-title">Lumina Studio Metrics</h3>
-        </div>
-        <button id="hub-close-stats" class="modal-close" type="button" aria-label="Close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="stats-grid">
-          <div class="stat-box"><span>Total Passes</span><strong id="hub-stat-passes">&mdash;</strong></div>
-          <div class="stat-box"><span>Active Lifetime</span><strong id="hub-stat-active" class="emerald">&mdash;</strong></div>
-          <div class="stat-box"><span>Revenue (USD)</span><strong id="hub-stat-rev" class="brass">&mdash;</strong></div>
-          <div class="stat-box"><span>VIP Exports</span><strong id="hub-stat-exports">&mdash;</strong></div>
-        </div>
+        <p class="modal-note">One-time purchase &bull; Zero monthly fees &bull; Zero watermarks.</p>
       </div>
     </div>
   </div>
 
   <div id="hub-toast" class="hub-toast hidden" role="status"></div>
-  <script type="module" src="./hub.js?v=3"></script>
+  <script type="module" src="./hub.js?v=4"></script>
 </body>
 </html>

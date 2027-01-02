@@ -794,4 +794,25 @@ updateMpReadout();
 initI18n();
 checkout.verifyStoredPass();
 initSamples();
+// Deep-link ?tool=beauty|sharpen or ?preset=<id> from Meitu-style Hub
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const pid = params.get('preset');
+  const tool = params.get('tool');
+  if (pid) {
+    const preset = VIRAL_PRESETS.find((p) => p.id === pid);
+    if (preset) {
+      Object.assign(state, preset.video);
+      syncSliders();
+      syncLutChips();
+      updateSplitAndOrbUI();
+      showToast(`Applied "${preset.name}"!`, 'vip');
+    }
+  }
+  if (tool === 'beauty') {
+    document.getElementById('btn-magic-beauty')?.click();
+  } else if (tool === 'sharpen') {
+    document.getElementById('btn-magic-sharpen')?.click();
+  }
+})();
 requestAnimationFrame(tick);
