@@ -13,15 +13,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../shared/typography.css?v=1">
   <link rel="stylesheet" href="./css/ai-video.css?v=3">
+  <link rel="stylesheet" href="../shared/header.css?v=1">
 </head>
 <body>
   <div class="aiv-shell">
-    <header class="aiv-header">
-      <div class="header-left">
-        <div class="brand">
-          <div class="brand-mark">&#10022;</div>
-          <div class="brand-name">Lumina<span>AI Video</span></div>
-        </div>
+    <header class="aiv-header studio-header">
+      <div class="sh-left">
+        <a href="../" class="sh-brand" aria-label="Lumina AI Home">
+          <div class="brand-mark sh-brand-mark">&#10022;</div>
+          <div class="brand-name sh-brand-name">Lumina<span>AI</span></div>
+        </a>
+      </div>
+      <div class="sh-center">
         <nav class="suite-switcher" aria-label="Switch studio tool">
           <a href="../" class="suite-link">Hub</a>
           <a href="../photo/" class="suite-link">Photo 3D</a>
@@ -31,11 +34,11 @@
           <a href="../deconstruct/" class="suite-link">Deconstruct</a>
         </nav>
       </div>
-      <div class="header-right">
+      <div class="sh-right">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
-        <button id="btn-load-aiv-demo" type="button" class="btn-mini demo-btn">&#9733; Load Demo Showcase</button>
-        <button id="provider-status-pill" type="button" class="provider-pill" title="Click for .env API Provider setup guide">Engine: Loading&hellip;</button>
-        <label class="btn-upload">+ Upload Media<input id="asset-upload-input" type="file" accept="image/*,audio/*,video/*" multiple hidden></label>
+        <button id="btn-load-aiv-demo" type="button" class="btn-mini demo-btn">&#9733; Demo<span class="sh-compact-hide"> Showcase</span></button>
+        <button id="provider-status-pill" type="button" class="provider-pill sh-compact-sm-hide" title="Click for .env API Provider setup guide">Engine: Local</button>
+        <label class="btn-upload">+ Upload<span class="sh-compact-hide"> Media</span><input id="asset-upload-input" type="file" accept="image/*,audio/*,video/*" multiple hidden></label>
       </div>
     </header>
 

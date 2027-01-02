@@ -18,14 +18,15 @@
   <link rel="stylesheet" href="./css/variables.css?v=11">
   <link rel="stylesheet" href="../shared/typography.css?v=1">
   <link rel="stylesheet" href="./css/darkroom.css?v=11">
+  <link rel="stylesheet" href="../shared/header.css?v=1">
 </head>
 <body>
   <div class="app-shell">
-    <!-- ── Top Header ───────────────────────────────────────── -->
-    <header class="app-header">
-      <div class="header-left">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
+    <!-- ── Unified 56px 3-Zone Studio Header ────────────────── -->
+    <header class="app-header studio-header">
+      <div class="sh-left">
+        <a href="../" class="sh-brand" aria-label="Lumina3D Home">
+          <div class="brand-mark sh-brand-mark" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="9"></circle>
               <circle cx="12" cy="12" r="3.2"></circle>
@@ -34,9 +35,12 @@
               <line x1="5.2" y1="17.8" x2="10.4" y2="14.7"></line>
             </svg>
           </div>
-          <div class="brand-name">Lumina<span>3D</span></div>
-        </div>
-                <nav class="suite-switcher" aria-label="Switch studio tool">
+          <div class="brand-name sh-brand-name">Lumina<span>3D</span></div>
+        </a>
+      </div>
+
+      <div class="sh-center">
+        <nav class="suite-switcher" aria-label="Switch studio tool">
           <a href="../" class="suite-link">Hub</a>
           <a href="../photo/" class="suite-link active">Photo 3D</a>
           <a href="../vocal/" class="suite-link">Vocal AI</a>
@@ -44,44 +48,39 @@
           <a href="../video/" class="suite-link">Video</a>
           <a href="../deconstruct/" class="suite-link">Deconstruct</a>
         </nav>
-        <div class="header-divider" aria-hidden="true"></div>
-        <div class="value-prop">
-          <span>Dark Smartphone Photo &rarr; <strong>3D Studio Light &amp; f/1.4 DSLR Lens</strong></span>
-          <span class="value-pill">Free Clean HD &bull; $1.99 Lifetime 4K VIP</span>
-        </div>
       </div>
 
-      <div class="header-right">
+      <div class="sh-right header-right">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
         <button id="btn-share-compare" class="btn-ghost-sm" type="button" title="Share or download Before/After comparison card">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="18" cy="5" r="3"></circle>
             <circle cx="6" cy="12" r="3"></circle>
             <circle cx="18" cy="19" r="3"></circle>
             <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
             <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
           </svg>
-          <span>Share B/A</span>
+          <span class="sh-compact-hide">Share B/A</span>
         </button>
         <button id="btn-install-pwa" class="btn-install-pwa" type="button" title="Install Lumina3D app to Home Screen">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3v12"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
             <path d="M5 20h14"></path>
           </svg>
-          <span>Install App</span>
+          <span class="sh-compact-sm-hide">Install</span>
         </button>
         <button id="vip-badge" class="vip-badge" type="button" title="VIP 4K Pass Status">
           <span class="status-dot" aria-hidden="true"></span>
-          <span id="vip-badge-text">$1.99 Lifetime VIP</span>
+          <span id="vip-badge-text">$1.99 VIP</span>
         </button>
         <button id="btn-stats" class="btn-ghost-sm btn-stats-desktop" type="button" title="Studio Telemetry &amp; Stats">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="20" x2="18" y2="10"></line>
             <line x1="12" y1="20" x2="12" y2="4"></line>
             <line x1="6" y1="20" x2="6" y2="14"></line>
           </svg>
-          <span>Stats</span>
+          <span class="sh-compact-hide">Stats</span>
         </button>
       </div>
     </header>

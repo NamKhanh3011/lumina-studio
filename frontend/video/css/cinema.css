@@ -55,7 +55,7 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .app-shell {
   height: 100dvh;
   display: grid;
-  grid-template-rows: 48px minmax(0, 1fr) 5px var(--bottom-h);
+  grid-template-rows: 56px 38px minmax(0, 1fr) 5px var(--bottom-h);
   overflow: hidden;
   background: var(--bg);
 }
@@ -89,10 +89,10 @@ input[type="range"]:hover::-webkit-slider-thumb {
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 3px 6px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text);
-  width: 148px;
+  width: 170px;
 }
 .project-title-input:hover, .project-title-input:focus {
   background: var(--surface-2);

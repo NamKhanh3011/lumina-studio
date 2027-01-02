@@ -13,35 +13,55 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/variables.css?v=11">
   <link rel="stylesheet" href="../shared/typography.css?v=1">
-  <link rel="stylesheet" href="./css/cinema.css?v=11">
+  <link rel="stylesheet" href="./css/cinema.css?v=12">
+  <link rel="stylesheet" href="../shared/header.css?v=1">
 </head>
 <body>
   <div id="app-shell" class="app-shell">
-    <!-- ── 1. TOP STUDIO BAR (48px) ──────────────────────────────── -->
-    <header class="studio-topbar">
-      <div class="topbar-left">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <!-- ── 1. UNIFIED 56px 3-ZONE STUDIO HEADER ────────────────── -->
+    <header class="studio-topbar studio-header">
+      <div class="sh-left">
+        <a href="../" class="sh-brand" aria-label="CineGrade Home">
+          <div class="brand-mark sh-brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="15" height="14" rx="2"></rect>
               <polygon points="22 7 17 12 22 17 22 7"></polygon>
             </svg>
           </div>
-          <input id="project-title-input" class="project-title-input" type="text" value="Untitled Pro Edit" aria-label="Project title">
-          <span id="save-status-pill" class="save-pill">Saved</span>
-        </div>
+          <span class="brand-name sh-brand-name">CineGrade</span>
+        </a>
+      </div>
 
+      <div class="sh-center">
         <nav class="suite-switcher" aria-label="Switch studio tool">
           <a href="../" class="suite-link">Hub</a>
-          <a href="../photo/" class="suite-link">Photo</a>
-          <a href="../vocal/" class="suite-link">Vocal</a>
+          <a href="../photo/" class="suite-link">Photo 3D</a>
+          <a href="../vocal/" class="suite-link">Vocal AI</a>
           <a href="../ai-video/" class="suite-link">AI Video</a>
           <a href="../video/" class="suite-link active">Video</a>
           <a href="../deconstruct/" class="suite-link">Deconstruct</a>
         </nav>
       </div>
 
-      <div class="topbar-center">
+      <div class="sh-right">
+        <select id="lang-select" class="lang-select" aria-label="Language"></select>
+        <button id="btn-hotkeys" class="tb-icon sh-icon-only" type="button" title="Keyboard Shortcuts (?)">?</button>
+        <button id="btn-stats" class="tb-icon sh-icon-only" type="button" title="Studio Telemetry">&#128202;</button>
+        <button id="vip-badge" class="vip-badge" type="button">
+          <span class="status-dot"></span>
+          <span id="vip-badge-text">$1.99 VIP</span>
+        </button>
+        <button id="btn-open-export" class="btn-export-cta" type="button">Export</button>
+      </div>
+    </header>
+
+    <!-- Secondary 38px Project Action Sub-bar (Zero Header Clutter) -->
+    <div class="project-subbar">
+      <div class="psb-group">
+        <input id="project-title-input" class="project-title-input" type="text" value="Untitled Pro Edit" aria-label="Project title">
+        <span id="save-status-pill" class="save-pill">Saved</span>
+      </div>
+      <div class="psb-group">
         <button id="btn-undo" class="tb-icon" type="button" title="Undo (Ctrl+Z)" disabled>&#8630;</button>
         <button id="btn-redo" class="tb-icon" type="button" title="Redo (Ctrl+Y)" disabled>&#8631;</button>
         <select id="top-aspect-select" class="tb-select" aria-label="Canvas aspect ratio">
@@ -60,18 +80,7 @@
         <input id="file-input" type="file" accept="video/*,image/*" multiple class="hidden">
         <input id="audio-file-input" type="file" accept="audio/*" class="hidden">
       </div>
-
-      <div class="topbar-right">
-        <select id="lang-select" class="lang-select" aria-label="Language"></select>
-        <button id="btn-hotkeys" class="tb-icon" type="button" title="Keyboard Shortcuts (?)">?</button>
-        <button id="btn-stats" class="tb-icon" type="button" title="Studio Telemetry">&#128202;</button>
-        <button id="vip-badge" class="vip-badge" type="button">
-          <span class="status-dot"></span>
-          <span id="vip-badge-text">$1.99 VIP</span>
-        </button>
-        <button id="btn-open-export" class="btn-export-cta" type="button">Export</button>
-      </div>
-    </header>
+    </div>
 
     <!-- ── 2. UPPER 3-COLUMN RESIZABLE WORKSPACE ─────────────────── -->
     <div class="workspace-upper">

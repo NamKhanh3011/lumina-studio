@@ -13,16 +13,19 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../shared/typography.css?v=1">
   <link rel="stylesheet" href="./css/deconstruct.css?v=1">
+  <link rel="stylesheet" href="../shared/header.css?v=1">
 </head>
 <body>
   <div class="dec-shell">
-    <!-- Top Studio Header -->
-    <header class="dec-topbar">
-      <div class="tb-left">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">&#9635;</div>
-          <span class="brand-name">Lumina Deconstruct</span>
-        </div>
+    <!-- Unified 56px 3-Zone Studio Header -->
+    <header class="dec-topbar studio-header">
+      <div class="sh-left">
+        <a href="../" class="sh-brand" aria-label="Deconstruct Home">
+          <div class="brand-mark sh-brand-mark" aria-hidden="true">&#9635;</div>
+          <span class="brand-name sh-brand-name">Deconstruct</span>
+        </a>
+      </div>
+      <div class="sh-center">
         <nav class="suite-switcher" aria-label="Switch studio tool">
           <a href="../" class="suite-link">Hub</a>
           <a href="../photo/" class="suite-link">Photo 3D</a>
@@ -32,10 +35,10 @@
           <a href="../deconstruct/" class="suite-link active">Deconstruct</a>
         </nav>
       </div>
-      <div class="tb-right">
+      <div class="sh-right">
         <select id="lang-select" class="ctrl-select" aria-label="Language"></select>
-        <button id="btn-decon-env-guide" type="button" class="provider-pill" title="View .env adapter config">Adapter: Local + Cloud Ready</button>
-        <button id="btn-load-sample" type="button" class="btn-ghost accent-pill">&#9733; Load Sample Breakdown</button>
+        <button id="btn-decon-env-guide" type="button" class="provider-pill sh-compact-sm-hide" title="View .env adapter config">Adapter</button>
+        <button id="btn-load-sample" type="button" class="btn-ghost accent-pill">&#9733; Sample<span class="sh-compact-hide"> Breakdown</span></button>
       </div>
     </header>
 
