@@ -20,10 +20,10 @@
   --border-top-sheen: rgba(255, 255, 255, 0.09);
 
   /* Ink / Typography */
-  --text-primary: #eef0f4;
-  --text-secondary: #a2aab8;
-  --text-muted: #6c7483;
-  --text-engraved: #565d6b;
+  --text-primary: #F3F4F6;
+  --text-secondary: #B4BAC5;
+  --text-muted: #7C8494;
+  --text-engraved: #7C8494;
   --text-inverse: #0d0f12;
 
   /* Analog Hardware Accents (No purple/pink gradients) */
@@ -46,9 +46,9 @@
   --slate-info: #94a3b8;
   --steel: #64748b;
 
-  /* Typography */
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  /* Strict 2-Font Typography Tokens */
+  --font-sans: "Be Vietnam Pro", "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Spacing Scale */
   --sp-1: 4px;

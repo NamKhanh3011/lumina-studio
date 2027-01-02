@@ -154,11 +154,25 @@ def main() -> int:
     assert st == 402, f"Unauthenticated VIP 4K should be 402, got {st}"
     print("PASS: All edge cases verified (400 corrupt b64/JSON, 404 missing asset/job, 402 VIP gate)!")
 
-    print("\n=== 5. ALL 5 HTML APPS SERVED 200 OK ===")
+    print("\n=== 5. ALL 5 HTML APPS SERVED 200 OK & TYPOGRAPHY SYSTEM ===")
+    typo_css = FRONTEND / "shared" / "typography.css"
+    assert typo_css.is_file(), "Missing shared/typography.css"
+    typo_txt = typo_css.read_text(encoding="utf-8")
+    for tok in [".type-brand", ".type-section", ".type-nav", ".type-label", ".type-body", ".type-badge", ".type-mono-num"]:
+        assert tok in typo_txt, f"Missing token {tok} in typography.css"
+    for css_f in sorted(FRONTEND.rglob("*.css")):
+        ct = css_f.read_text(encoding="utf-8")
+        assert not re.search(r"font-size\s*:\s*\d+\.\d+px", ct), f"Fractional font-size in {css_f}"
+        assert not re.search(r"font-weight\s*:\s*300\b", ct), f"font-weight 300 in {css_f}"
     for route in ["/", "/photo/", "/vocal/", "/video/", "/ai-video/"]:
         st, _, html = req("GET", route)
         assert st == 200 and len(html) > 1000, f"{route} failed: {st}"
+        ht = html.decode("utf-8", errors="ignore")
+        assert "Be+Vietnam+Pro" in ht and "JetBrains+Mono" in ht and "typography.css" in ht, f"{route} missing typography links"
         print(f"PASS: {route} ({len(html)} bytes)")
+    st, _, tc_body = req("GET", "/shared/typography.css")
+    assert st == 200 and len(tc_body) > 1000
+    print(f"PASS: /shared/typography.css ({len(tc_body)} bytes) — strict 2-font & 7-token scale verified!")
 
     print("\nALL QA VERIFICATION CHECKS PASSED!")
     return 0

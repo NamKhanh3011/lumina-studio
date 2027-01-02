@@ -33,17 +33,16 @@
   --status-cyan: #22d3ee;
 
   /* Text Hierarchy */
-  --text-primary: #f2f3f5;
-  --text-secondary: #a2a8b3;
-  --text-muted: #69707d;
+  --text-primary: #F3F4F6;
+  --text-secondary: #B4BAC5;
+  --text-muted: #7C8494;
   --text-brass: #ecb958;
   --text-dark: #0b0c0e;
 
-  /* System Typography (Zero CDN dependency) */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+  /* Strict 2-Font Typography Tokens */
+  --font-sans: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas,
-    'Liberation Mono', Menlo, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Layout Dimensions */
   --header-height: 54px;
