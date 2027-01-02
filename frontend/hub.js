@@ -28,22 +28,31 @@ const CSS_FILTER_MAP = {
 };
 
 const COLLAGE_LAYOUTS = [
-  { id: 'split_v', name: '2 Side', mode: 'templates', cells: [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]], icon: 'split_v' },
-  { id: 'split_h', name: '2 Stack', mode: 'templates', cells: [[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]], icon: 'split_h' },
-  { id: 'hero_3', name: '3 Hero', mode: 'templates', cells: [[0, 0, 1, 0.58], [0, 0.58, 0.5, 0.42], [0.5, 0.58, 0.5, 0.42]], icon: 'hero_3' },
-  { id: 'grid_4', name: '4 Grid', mode: 'templates', cells: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]], icon: 'grid_4' },
-  { id: 'strip_3v', name: '3 Strip', mode: 'picstrip', cells: [[0, 0, 1, 0.333], [0, 0.333, 1, 0.334], [0, 0.667, 1, 0.333]], icon: 'strip_3v' },
-  { id: 'strip_3h', name: '3 Film', mode: 'picstrip', cells: [[0, 0, 0.333, 1], [0.333, 0, 0.334, 1], [0.667, 0, 0.333, 1]], icon: 'strip_3h' },
-  { id: 'triptych_4', name: 'Mag 4', mode: 'templates', cells: [[0, 0, 0.6, 1], [0.6, 0, 0.4, 0.333], [0.6, 0.333, 0.4, 0.334], [0.6, 0.667, 0.4, 0.333]], icon: 'triptych_4' },
-  { id: 'strip_4v', name: '4 Booth', mode: 'picstrip', cells: [[0, 0, 1, 0.25], [0, 0.25, 1, 0.25], [0, 0.5, 1, 0.25], [0, 0.75, 1, 0.25]], icon: 'strip_4v' },
+  // 10 Multi-Photo Instagram Templates (2P to 9P)
+  { id: 'split_v', name: '2 Side', mode: 'templates', cells: [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]] },
+  { id: 'split_h', name: '2 Stack', mode: 'templates', cells: [[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]] },
+  { id: 'hero_3', name: '3 Hero', mode: 'templates', cells: [[0, 0, 1, 0.58], [0, 0.58, 0.5, 0.42], [0.5, 0.58, 0.5, 0.42]] },
+  { id: 'top3_hero', name: '4 TopStrip', mode: 'templates', cells: [[0, 0, 0.333, 0.28], [0.333, 0, 0.334, 0.28], [0.667, 0, 0.333, 0.28], [0, 0.28, 1, 0.72]] },
+  { id: 'hero_3bot', name: '4 Side', mode: 'templates', cells: [[0, 0, 0.6, 1], [0.6, 0, 0.4, 0.333], [0.6, 0.333, 0.4, 0.334], [0.6, 0.667, 0.4, 0.333]] },
+  { id: 'grid_4', name: '4 Grid', mode: 'templates', cells: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]] },
+  { id: 'bento_5', name: '5 Bento', mode: 'templates', cells: [[0, 0, 0.5, 0.56], [0.5, 0, 0.5, 0.56], [0, 0.56, 0.333, 0.44], [0.333, 0.56, 0.334, 0.44], [0.667, 0.56, 0.333, 0.44]] },
+  { id: 'grid_6', name: '6 Dump', mode: 'templates', cells: [[0, 0, 0.5, 0.333], [0.5, 0, 0.5, 0.333], [0, 0.333, 0.5, 0.334], [0.5, 0.333, 0.5, 0.334], [0, 0.667, 0.5, 0.333], [0.5, 0.667, 0.5, 0.333]] },
+  { id: 'mosaic_6', name: '6 Mosaic', mode: 'templates', cells: [[0.2, 0, 0.6, 0.34], [0, 0.34, 0.5, 0.33], [0.5, 0.34, 0.5, 0.33], [0, 0.67, 0.333, 0.33], [0.333, 0.67, 0.334, 0.33], [0.667, 0.67, 0.333, 0.33]] },
+  { id: 'grid_9', name: '9 Grid', mode: 'templates', cells: [[0, 0, 0.333, 0.333], [0.333, 0, 0.334, 0.333], [0.667, 0, 0.333, 0.333], [0, 0.333, 0.333, 0.334], [0.333, 0.333, 0.334, 0.334], [0.667, 0.333, 0.333, 0.334], [0, 0.667, 0.333, 0.333], [0.333, 0.667, 0.334, 0.333], [0.667, 0.667, 0.333, 0.333]] },
+  // 4 PicStrip / Film Strip Layouts
+  { id: 'strip_3v', name: '3 Strip', mode: 'picstrip', cells: [[0, 0, 1, 0.333], [0, 0.333, 1, 0.334], [0, 0.667, 1, 0.333]] },
+  { id: 'strip_4v', name: '4 Cuts', mode: 'picstrip', cells: [[0, 0, 1, 0.25], [0, 0.25, 1, 0.25], [0, 0.5, 1, 0.25], [0, 0.75, 1, 0.25]] },
+  { id: 'strip_3h', name: '3 Film', mode: 'picstrip', cells: [[0, 0, 0.333, 1], [0.333, 0, 0.334, 1], [0.667, 0, 0.333, 1]] },
+  { id: 'strip_5v', name: '5 Story', mode: 'picstrip', cells: [[0, 0, 1, 0.2], [0, 0.2, 1, 0.2], [0, 0.4, 1, 0.2], [0, 0.6, 1, 0.2], [0, 0.8, 1, 0.2]] },
 ];
 
 const RATIO_DIMS = {
-  '4:5': [900, 1125],
-  '3:4': [900, 1200],
+  '4:5': [1080, 1350],
+  '3:4': [1080, 1440],
   '1:1': [1080, 1080],
-  '4:3': [1200, 900],
-  '9:16': [900, 1600],
+  '4:3': [1440, 1080],
+  '2:3': [1080, 1620],
+  '9:16': [1080, 1920],
 };
 
 // DOM refs
@@ -307,17 +316,25 @@ searchInput.addEventListener('input', () => {
   renderDiscoverGrid();
 });
 
-// ── Interactive Collage & PicStrip Canvas Maker ──
+// ── Interactive Multi-Photo Instagram Scale Template & PicStrip Studio ──
 const collageCanvas = document.getElementById('collage-canvas');
 const collageCtx = collageCanvas.getContext('2d');
+const collageDimBadge = document.getElementById('collage-dim-badge');
+const collageTrayEl = document.getElementById('collage-photo-tray');
+const collageSlotInput = document.getElementById('collage-slot-input');
+
 let collageLoaded = false;
-let collageImages = [];
+let collageEntries = []; // [{ img: HTMLImageElement, src: string }]
 let collageMode = 'templates';
 let collageRatio = '4:5';
-let collageLayoutId = 'hero_3';
-let collageGap = 14;
-let collageRadius = 14;
+let collageLayoutId = 'top3_hero';
+let collagePad = 18;
+let collageGap = 12;
+let collageRadius = 10;
 let collageBg = '#000000';
+let collageFilter = 'none';
+let collageFormat = 'jpg';
+let pendingSlotIdx = -1;
 
 function loadImg(src) {
   return new Promise((resolve, reject) => {
@@ -353,28 +370,63 @@ function drawCover(ctx, img, dx, dy, dw, dh) {
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
+function getLayoutCellsRects(W, H) {
+  const layout = COLLAGE_LAYOUTS.find((l) => l.id === collageLayoutId) || COLLAGE_LAYOUTS[0];
+  const innerW = Math.max(64, W - collagePad * 2);
+  const innerH = Math.max(64, H - collagePad * 2);
+  const g = collageGap;
+  return layout.cells.map(([cx, cy, cw, ch], i) => ({
+    slot: i,
+    x: Math.round(collagePad + cx * innerW + g / 2),
+    y: Math.round(collagePad + cy * innerH + g / 2),
+    w: Math.max(16, Math.round(cw * innerW - g)),
+    h: Math.max(16, Math.round(ch * innerH - g)),
+  }));
+}
+
+function renderCollageTray() {
+  if (!collageTrayEl) return;
+  collageTrayEl.innerHTML = '';
+  collageEntries.forEach((entry, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'tray-thumb';
+    chip.innerHTML = `<img src="${entry.src}" alt="Photo ${idx + 1}"><span class="tray-idx">${idx + 1}</span><button class="tray-remove" type="button" title="Remove photo">&times;</button>`;
+    chip.querySelector('.tray-remove').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (collageEntries.length <= 1) return toast('Keep at least 1 photo in the template.');
+      collageEntries.splice(idx, 1);
+      renderCollageTray();
+      renderCollage();
+    });
+    collageTrayEl.appendChild(chip);
+  });
+}
+
 function renderCollage() {
-  const [W, H] = RATIO_DIMS[collageRatio] || [900, 1125];
+  const [W, H] = RATIO_DIMS[collageRatio] || [1080, 1350];
   collageCanvas.width = W;
   collageCanvas.height = H;
+  collageCtx.filter = 'none';
   collageCtx.fillStyle = collageBg;
   collageCtx.fillRect(0, 0, W, H);
 
-  if (!collageImages.length) return;
-  const layout = COLLAGE_LAYOUTS.find((l) => l.id === collageLayoutId) || COLLAGE_LAYOUTS[0];
-  const g = collageGap;
-  layout.cells.forEach(([cx, cy, cw, ch], i) => {
-    const x = Math.round(cx * W + g / 2);
-    const y = Math.round(cy * H + g / 2);
-    const w = Math.max(16, Math.round(cw * W - g));
-    const h = Math.max(16, Math.round(ch * H - g));
-    const im = collageImages[i % collageImages.length];
+  if (collageDimBadge) {
+    collageDimBadge.textContent = `${W}×${H} • ${collageRatio} • ${collageEntries.length}P`;
+  }
+  if (!collageEntries.length) return;
+
+  const rects = getLayoutCellsRects(W, H);
+  const cssFilter = collageFilter !== 'none' ? (CSS_FILTER_MAP[collageFilter] || 'none') : 'none';
+  for (const r of rects) {
+    const entry = collageEntries[r.slot % collageEntries.length];
     collageCtx.save();
-    drawRoundedRect(collageCtx, x, y, w, h, collageRadius);
+    drawRoundedRect(collageCtx, r.x, r.y, r.w, r.h, collageRadius);
     collageCtx.clip();
-    drawCover(collageCtx, im, x, y, w, h);
+    collageCtx.filter = cssFilter;
+    drawCover(collageCtx, entry.img, r.x, r.y, r.w, r.h);
+    collageCtx.filter = 'none';
     collageCtx.restore();
-  });
+  }
 }
 
 function makeLayoutSvg(cells) {
@@ -392,8 +444,8 @@ function renderLayoutGrid() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `layout-card ${l.id === collageLayoutId ? 'active' : ''}`;
-    btn.title = l.name;
-    btn.innerHTML = `${makeLayoutSvg(l.cells)}<span class="layout-gem">♦</span>`;
+    btn.title = `${l.name} (${l.cells.length} photos)`;
+    btn.innerHTML = `${makeLayoutSvg(l.cells)}<span class="layout-slot-tag">${l.cells.length}P</span><span class="layout-gem">♦</span>`;
     btn.addEventListener('click', () => {
       collageLayoutId = l.id;
       renderLayoutGrid();
@@ -404,16 +456,57 @@ function renderLayoutGrid() {
 }
 
 async function ensureCollageLoaded() {
-  if (collageLoaded) return renderCollage();
+  if (collageLoaded) {
+    renderCollageTray();
+    renderCollage();
+    return;
+  }
   collageLoaded = true;
   try {
-    collageImages = await Promise.all(SAMPLE_PHOTOS.map(loadImg));
+    const imgs = await Promise.all(SAMPLE_PHOTOS.map(loadImg));
+    collageEntries = imgs.map((img, i) => ({ img, src: SAMPLE_PHOTOS[i] }));
   } catch {
-    collageImages = [];
+    collageEntries = [];
   }
   renderLayoutGrid();
+  renderCollageTray();
   renderCollage();
 }
+
+// Tap any photo cell on the canvas to replace that exact photo!
+collageCanvas.addEventListener('click', (e) => {
+  if (!collageEntries.length) return;
+  const rect = collageCanvas.getBoundingClientRect();
+  const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * collageCanvas.width;
+  const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * collageCanvas.height;
+  const cells = getLayoutCellsRects(collageCanvas.width, collageCanvas.height);
+  const hit = cells.find((c) => cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h);
+  if (!hit) return;
+  pendingSlotIdx = hit.slot;
+  collageSlotInput.click();
+});
+
+collageSlotInput.addEventListener('change', async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f || pendingSlotIdx < 0) return;
+  try {
+    const url = URL.createObjectURL(f);
+    const img = await loadImg(url);
+    while (collageEntries.length <= pendingSlotIdx) {
+      const seed = collageEntries[collageEntries.length % Math.max(1, collageEntries.length)];
+      if (!seed) break;
+      collageEntries.push({ img: seed.img, src: seed.src });
+    }
+    collageEntries[pendingSlotIdx] = { img, src: url };
+    renderCollageTray();
+    renderCollage();
+    toast(`Replaced cell #${pendingSlotIdx + 1}!`);
+  } catch {
+    toast('Could not load replacement photo.');
+  }
+  pendingSlotIdx = -1;
+});
 
 document.querySelectorAll('#collage-mode-tabs .mode-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -434,6 +527,10 @@ document.querySelectorAll('#collage-ratio-row .ratio-pill').forEach((btn) => {
   });
 });
 
+document.getElementById('sl-collage-pad').addEventListener('input', (e) => {
+  collagePad = Number(e.target.value) || 0;
+  renderCollage();
+});
 document.getElementById('sl-collage-gap').addEventListener('input', (e) => {
   collageGap = Number(e.target.value) || 0;
   renderCollage();
@@ -441,6 +538,20 @@ document.getElementById('sl-collage-gap').addEventListener('input', (e) => {
 document.getElementById('sl-collage-radius').addEventListener('input', (e) => {
   collageRadius = Number(e.target.value) || 0;
   renderCollage();
+});
+document.getElementById('select-collage-filter').addEventListener('change', (e) => {
+  collageFilter = e.target.value;
+  renderCollage();
+});
+document.getElementById('select-collage-format').addEventListener('change', (e) => {
+  collageFormat = e.target.value;
+});
+document.getElementById('btn-collage-shuffle').addEventListener('click', () => {
+  if (collageEntries.length < 2) return;
+  collageEntries.push(collageEntries.shift());
+  renderCollageTray();
+  renderCollage();
+  toast('Shuffled photo order!');
 });
 document.querySelectorAll('#collage-bg-group .bg-dot').forEach((dot) => {
   dot.addEventListener('click', () => {
@@ -453,17 +564,27 @@ document.querySelectorAll('#collage-bg-group .bg-dot').forEach((dot) => {
 const collageFileInput = document.getElementById('collage-file-input');
 document.getElementById('btn-collage-upload').addEventListener('click', () => collageFileInput.click());
 collageFileInput.addEventListener('change', async (e) => {
-  const files = [...(e.target.files || [])];
+  const files = [...(e.target.files || [])].slice(0, 9);
   if (!files.length) return;
   try {
     const loaded = [];
     for (const f of files) {
       const url = URL.createObjectURL(f);
-      loaded.push(await loadImg(url));
+      loaded.push({ img: await loadImg(url), src: url });
     }
-    collageImages = loaded;
+    collageEntries = loaded;
+    // Automatically select a layout matching the uploaded photo count!
+    const match = COLLAGE_LAYOUTS.find((l) => l.cells.length >= loaded.length && l.mode === collageMode)
+      || COLLAGE_LAYOUTS.find((l) => l.cells.length >= loaded.length);
+    if (match) {
+      collageMode = match.mode;
+      collageLayoutId = match.id;
+      document.querySelectorAll('#collage-mode-tabs .mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === collageMode));
+      renderLayoutGrid();
+    }
+    renderCollageTray();
     renderCollage();
-    toast(`Added ${loaded.length} photo(s) to collage!`);
+    toast(`Loaded ${loaded.length} photo(s) at ${RATIO_DIMS[collageRatio].join('×')} IG scale!`);
   } catch {
     toast('Could not load one of the images.');
   }
@@ -472,18 +593,20 @@ collageFileInput.addEventListener('change', async (e) => {
 
 document.getElementById('btn-collage-save').addEventListener('click', () => {
   renderCollage();
+  const mime = collageFormat === 'png' ? 'image/png' : (collageFormat === 'webp' ? 'image/webp' : 'image/jpeg');
+  const ext = collageFormat === 'png' ? 'png' : (collageFormat === 'webp' ? 'webp' : 'jpg');
   collageCanvas.toBlob((blob) => {
     if (!blob) return toast('Save failed.');
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `lumina-collage-${collageRatio.replace(':', 'x')}.png`;
+    a.download = `lumina-ig-${collageRatio.replace(':', 'x')}-${collageCanvas.width}x${collageCanvas.height}.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    toast('Saved high-res collage PNG!');
-  }, 'image/png');
+    toast(`Saved ${collageCanvas.width}×${collageCanvas.height} ${ext.toUpperCase()} for Instagram!`);
+  }, mime, 0.94);
 });
 
 // ── PWA Install & Service Worker ──
@@ -504,8 +627,14 @@ installBtn.addEventListener('click', async () => {
   }
 });
 
-// Boot
+// Boot (+ optional ?tab=collage|discover|me deep-link)
 renderFlashStrip();
 renderDiscoverGrid();
 initI18n();
 checkVipStatus();
+(() => {
+  const t = new URLSearchParams(window.location.search).get('tab');
+  if (t && ['home', 'discover', 'collage', 'me'].includes(t)) {
+    switchTab(t);
+  }
+})();

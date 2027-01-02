@@ -672,5 +672,98 @@ html, body {
   .hero-tile { height: 128px; font-size: 18px; }
   .sub-tile { height: 104px; font-size: 13px; }
   .stats-grid { grid-template-columns: repeat(4, 1fr); }
-  .layout-icon-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .layout-icon-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+
+/* Pro Multi-Photo IG Scale Template Studio Additions */
+.collage-dim-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: #ff8fb7;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 59, 127, 0.12);
+  border: 1px solid rgba(255, 59, 127, 0.36);
+  white-space: nowrap;
+}
+.collage-stage { position: relative; }
+.collage-tap-hint {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10px;
+  color: #d4d4dc;
+  pointer-events: none;
+}
+#collage-canvas { cursor: pointer; }
+
+.photo-tray {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.photo-tray::-webkit-scrollbar { display: none; }
+.tray-thumb {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+  background: #141418;
+}
+.tray-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.tray-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.tray-idx {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.collage-select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #141418;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.layout-slot-tag {
+  position: absolute;
+  bottom: 3px;
+  left: 5px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  color: #9a9aa6;
+}
+.layout-card.active .layout-slot-tag { color: #ff8fb7; }
+
