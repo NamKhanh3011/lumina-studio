@@ -40,10 +40,12 @@
           <a href="../" class="suite-link">Hub</a>
           <a href="../photo/" class="suite-link">Photo 3D</a>
           <a href="../vocal/" class="suite-link active">Vocal AI</a>
+          <a href="../ai-video/" class="suite-link">AI Video</a>
           <a href="../video/" class="suite-link">Video</a>
         </nav>
       <div class="header-actions">
         <select id="lang-select" class="lang-select" aria-label="Language"></select>
+        <button id="btn-toggle-vocal-pro" type="button" class="btn-ghost vp-toggle-btn">&#9835; Pro Rec &amp; AI Video</button>
         <button id="vipStatusBadge" type="button" class="vip-status-badge" title="View or unlock Lifetime VIP Studio Pass">
           <span class="led led--amber" id="vipBadgeLed"></span>
           <span id="vipBadgeLabel">VIP Locked</span>
@@ -513,9 +515,93 @@
     </div>
   </div>
 
+  <!-- Audio & Voice Studio Pro Companion Dock (Phase 3) -->
+  <aside id="vocal-pro-dock" class="vp-dock" aria-label="Voice Studio Pro Recorder and AI Pipeline">
+    <div class="vp-head">
+      <strong>Voice Pro &bull; TTS &bull; AI Video</strong>
+      <button id="btn-close-vocal-pro" type="button" class="vp-close">&times;</button>
+    </div>
+    <div class="vp-body">
+      <div class="vp-label">Live Recorder (VU Meter + Overdub)</div>
+      <select id="vp-mic-select" class="vp-input"><option value="">Default Microphone</option></select>
+      <div class="vp-vu-row">
+        <div class="vp-vu-bar"><div id="vp-vu-fill" class="vp-vu-fill"></div></div>
+        <span id="vp-clip-led" class="vp-clip-led" title="Clipping Alert">CLIP</span>
+        <span id="vp-rec-timer" class="vp-mono">0.0s</span>
+      </div>
+      <div class="vp-row-2">
+        <button id="btn-vp-rec" type="button" class="vp-btn ruby">&#9679; Record</button>
+        <button id="btn-vp-pause" type="button" class="vp-btn" disabled>Pause</button>
+      </div>
+      <div class="vp-row-2">
+        <label class="vp-chk"><input id="chk-vp-countdown" type="checkbox" checked> 3-2-1 Countdown</label>
+        <label class="vp-chk"><input id="chk-vp-overdub" type="checkbox"> Overdub BGM</label>
+      </div>
+      <div class="vp-row-2">
+        <label class="vp-file-btn">Pick Voice<input id="vp-voice-file" type="file" accept="audio/*" hidden></label>
+        <label class="vp-file-btn">Pick BGM<input id="vp-bgm-file" type="file" accept="audio/*" hidden></label>
+      </div>
+      <audio id="vp-preview-audio" controls class="vp-audio hidden"></audio>
+      <audio id="vp-bgm-preview" loop class="hidden"></audio>
+
+      <div class="vp-label">Auto Silence Removal</div>
+      <div class="vp-row-2">
+        <label class="vp-mini-lbl">Threshold dB <input id="vp-sil-db" type="number" class="vp-input" value="-35" min="-60" max="-15"></label>
+        <label class="vp-mini-lbl">Min ms <input id="vp-sil-ms" type="number" class="vp-input" value="450" min="150" max="2000" step="50"></label>
+      </div>
+      <button id="btn-vp-silence" type="button" class="vp-btn accent full">Detect &amp; Cut Silences</button>
+
+      <div class="vp-label">DSP, Pitch Shift, EQ &amp; Auto-Ducking</div>
+      <select id="vp-voice-preset" class="vp-input">
+        <option value="normal">Voice: Natural</option>
+        <option value="podcast">Voice: Warm Podcast</option>
+        <option value="deep">Voice: Deep Radio</option>
+        <option value="anime">Voice: Bright High</option>
+      </select>
+      <div class="vp-grid-2">
+        <label class="vp-sl">Denoise <input id="vp-denoise" type="range" min="0" max="1" step="0.05" value="0.65"></label>
+        <label class="vp-sl">Gain <input id="vp-gain" type="range" min="0" max="3" step="0.05" value="1.0"></label>
+        <label class="vp-sl">Speed <input id="vp-speed" type="range" min="0.5" max="2" step="0.05" value="1.0"></label>
+        <label class="vp-sl">Pitch <input id="vp-pitch" type="range" min="-12" max="12" step="1" value="0"></label>
+        <label class="vp-sl">Bass <input id="vp-bass" type="range" min="-10" max="10" step="1" value="0"></label>
+        <label class="vp-sl">Mid <input id="vp-mid" type="range" min="-10" max="10" step="1" value="0"></label>
+        <label class="vp-sl">Treble <input id="vp-treble" type="range" min="-10" max="10" step="1" value="0"></label>
+        <label class="vp-sl">Reverb <input id="vp-reverb" type="range" min="0" max="0.8" step="0.05" value="0.12"></label>
+        <label class="vp-sl">Fade In <input id="vp-fadein" type="range" min="0" max="2" step="0.05" value="0.15"></label>
+        <label class="vp-sl">Fade Out <input id="vp-fadeout" type="range" min="0" max="2" step="0.05" value="0.25"></label>
+      </div>
+      <label class="vp-chk"><input id="chk-vp-duck" type="checkbox" checked> Auto-Duck BGM under voice</label>
+
+      <div class="vp-label">AI Text-to-Speech (edge-tts / OpenAI)</div>
+      <select id="vp-tts-voice" class="vp-input">
+        <option value="vi-VN-HoaiMyNeural">Tiếng Việt — Hoài My (Nữ)</option>
+        <option value="vi-VN-NamMinhNeural">Tiếng Việt — Nam Minh (Nam)</option>
+        <option value="en-US-AriaNeural">English — Aria (US)</option>
+        <option value="en-US-GuyNeural">English — Guy (US)</option>
+      </select>
+      <textarea id="vp-tts-text" class="vp-input vp-textarea" rows="2" placeholder="Nhập kịch bản tạo giọng đọc AI..."></textarea>
+      <button id="btn-vp-tts" type="button" class="vp-btn accent full">Generate AI Voice</button>
+
+      <div class="vp-label">Mixdown &rarr; Shared Asset Library</div>
+      <div class="vp-row-2">
+        <select id="vp-export-fmt" class="vp-input">
+          <option value="mp3">MP3 (192k)</option>
+          <option value="wav">WAV (PCM)</option>
+        </select>
+        <button id="btn-vp-download" type="button" class="vp-btn">Download</button>
+      </div>
+      <div class="vp-row-2">
+        <button id="btn-vp-save-asset" type="button" class="vp-btn">Save to Kho</button>
+        <button id="btn-vp-send-ai" type="button" class="vp-btn ruby">Send to AI Video &rarr;</button>
+      </div>
+      <div id="vp-status" class="vp-status">Ready &bull; Linked to Shared Media Asset Store</div>
+    </div>
+  </aside>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script type="module" src="./js/app.js?v=6"></script>
+  <script type="module" src="./js/vocal-pro-tools.js?v=1"></script>
 </body>
 </html>

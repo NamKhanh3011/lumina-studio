@@ -1876,3 +1876,33 @@ input[type="range"].hw-slider::-moz-range-thumb {
   color: #34d399;
   border: 1px solid rgba(16, 185, 129, 0.4);
 }
+
+/* ── Audio & Voice Studio Pro Dock (Phase 3) ─────────────────────── */
+.vp-toggle-btn { border-color: rgba(255,59,127,0.45) !important; color: #ff8fb7 !important; font-weight: 700 !important; }
+.vp-toggle-btn.active { background: linear-gradient(135deg,#9e232c,#e11d48) !important; color: #fff !important; }
+.vp-dock { position: fixed; top: 68px; right: 12px; width: 332px; max-height: calc(100dvh - 84px); background: #0c0c11; border: 1px solid rgba(255,59,127,0.45); border-radius: 14px; box-shadow: 0 18px 48px rgba(0,0,0,0.82); z-index: 70; display: none; flex-direction: column; overflow: hidden; }
+.vp-dock.open { display: flex; }
+.vp-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #140d12; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 12px; color: #fff; }
+.vp-close { background: none; border: none; color: #aaa; font-size: 20px; cursor: pointer; }
+.vp-body { padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; font-size: 11px; color: #ddd; }
+.vp-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #ff8fb7; margin-top: 4px; }
+.vp-input { width: 100%; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.14); background: #16161d; color: #fff; font-size: 11px; }
+.vp-textarea { height: auto; padding: 6px 8px; resize: vertical; }
+.vp-row-2, .vp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.vp-vu-row { display: flex; align-items: center; gap: 6px; }
+.vp-vu-bar { flex: 1; height: 9px; border-radius: 999px; background: #1b1b24; overflow: hidden; }
+.vp-vu-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#10b981,#f59e0b,#ef4444); transition: width 40ms linear; }
+.vp-clip-led { font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: #261414; color: #666; }
+.vp-clip-led.clip { background: #dc2626; color: #fff; }
+.vp-mono { font-family: ui-monospace, monospace; font-size: 10px; color: #ccc; min-width: 34px; text-align: right; }
+.vp-btn, .vp-file-btn { height: 29px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.14); background: #181820; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.vp-btn.full { width: 100%; }
+.vp-btn.accent { border-color: rgba(255,59,127,0.55); background: rgba(225,29,72,0.18); color: #ffd1e0; }
+.vp-btn.ruby { background: linear-gradient(135deg,#9e232c,#e11d48); border: none; color: #fff; }
+.vp-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.vp-chk { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #bbb; cursor: pointer; }
+.vp-mini-lbl { display: flex; flex-direction: column; gap: 2px; font-size: 9.5px; color: #aaa; }
+.vp-sl { display: flex; flex-direction: column; gap: 1px; font-size: 9.5px; color: #aaa; }
+.vp-sl input { accent-color: #e11d48; width: 100%; }
+.vp-audio { width: 100%; height: 32px; }
+.vp-status { font-size: 10px; color: #ff8fb7; min-height: 14px; }
