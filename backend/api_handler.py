@@ -8,16 +8,18 @@ import json
 import mimetypes
 import os
 import re
+import tempfile
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import billing_db, dsp_engine, photo_samples, video_samples, vision_engine, vocal_samples
+from . import ai_adapters, billing_db, dsp_engine, job_manager, photo_samples, video_exporter, video_samples, vision_engine, vocal_samples
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = (PROJECT_ROOT / "frontend").resolve()
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB safety cap
+MAX_VIDEO_UPLOAD_BYTES = 120 * 1024 * 1024  # 120 MB video upload/export cap
 
 MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -155,13 +157,34 @@ class ApiHandler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "app": "Lumina Studio",
+                    "studio_version": "2.0-pro",
                     "modules": ["photo", "vocal", "video"],
                     "port": self.server_port,
                     "vip_plan": "lifetime",
                     "vip_price_usd": 1.99,
+                    "ffmpeg_available": video_exporter.ffmpeg_available(),
+                    "ai_providers": ai_adapters.get_ai_provider_status(),
                     "live_payments": bool(os.environ.get("CHECKOUT_URL_1USD", "").strip()),
                 },
             )
+            return
+
+        if route.startswith("/api/jobs/assets/"):
+            filename = unquote(route[len("/api/jobs/assets/") :]).strip()
+            asset_path = job_manager.resolve_asset(filename)
+            if asset_path is None:
+                self._send_json(404, {"error": "asset_not_found", "message": f"Job asset not found: {filename}"})
+                return
+            self._serve_file_with_range(asset_path, cache_ctrl="public, max-age=3600")
+            return
+
+        if route.startswith("/api/jobs/"):
+            job_id = route[len("/api/jobs/") :].strip().strip("/")
+            job = job_manager.get_job(job_id)
+            if job is None:
+                self._send_json(404, {"error": "job_not_found", "message": f"Unknown job: {job_id}"})
+                return
+            self._send_json(200, {"ok": True, **job})
             return
 
         if route in ("/api/photo/samples", "/api/samples"):
@@ -486,6 +509,176 @@ class ApiHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            # --- AI Video/Image Object Selection, Tracking Inpainting, Cutout & FFmpeg Export ---
+            if route == "/api/ai/segment-point":
+                raw = self._read_body(max_bytes=MAX_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                img_bytes = self._decode_b64(payload.get("image"))
+                if not img_bytes:
+                    self._send_json(400, {"error": "missing_image", "message": "image field required."})
+                    return
+                res = ai_adapters.segment_point(
+                    img_bytes,
+                    norm_x=float(payload.get("x", 0.5)),
+                    norm_y=float(payload.get("y", 0.5)),
+                    radius=float(payload.get("radius", 0.14)),
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/jobs/video-inpaint":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                mask_bytes = self._decode_b64(payload.get("mask_b64") or payload.get("mask"))
+                if not mask_bytes:
+                    self._send_json(400, {"error": "missing_mask", "message": "mask_b64 field required."})
+                    return
+                video_path, is_temp = self._resolve_video_input(payload)
+                start_sec = float(payload.get("start_sec", 0.0))
+                end_sec = float(payload.get("end_sec", 4.0))
+                mask_time_sec = float(payload.get("mask_time_sec", start_sec))
+                radius = int(payload.get("radius", 9))
+
+                def _run_inpaint(progress_cb, out_path: Path) -> dict[str, Any]:
+                    try:
+                        return ai_adapters.inpaint_video_segment(
+                            video_path=video_path,
+                            mask_bytes=mask_bytes,
+                            start_sec=start_sec,
+                            end_sec=end_sec,
+                            mask_time_sec=mask_time_sec,
+                            output_path=out_path,
+                            radius=radius,
+                            progress_cb=progress_cb,
+                        )
+                    finally:
+                        if is_temp:
+                            try:
+                                video_path.unlink()
+                            except OSError:
+                                pass
+
+                job = job_manager.submit_job("inpaint", _run_inpaint, output_ext="mp4", meta={"start_sec": start_sec, "end_sec": end_sec})
+                self._send_json(202, {"ok": True, **job})
+                return
+
+            if route == "/api/jobs/video-cutout":
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "JSON payload required."})
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                video_path, is_temp = self._resolve_video_input(payload)
+                start_sec = float(payload.get("start_sec", 0.0))
+                end_sec = float(payload.get("end_sec", 4.0))
+                bg_mode = str(payload.get("bg_mode", "blur")).strip().lower()
+                bg_color = str(payload.get("bg_color", "#0b0d14")).strip()
+
+                def _run_cutout(progress_cb, out_path: Path) -> dict[str, Any]:
+                    try:
+                        return ai_adapters.cutout_video_segment(
+                            video_path=video_path,
+                            start_sec=start_sec,
+                            end_sec=end_sec,
+                            bg_mode=bg_mode,
+                            bg_color_hex=bg_color,
+                            output_path=out_path,
+                            progress_cb=progress_cb,
+                        )
+                    finally:
+                        if is_temp:
+                            try:
+                                video_path.unlink()
+                            except OSError:
+                                pass
+
+                job = job_manager.submit_job("cutout", _run_cutout, output_ext="mp4", meta={"bg_mode": bg_mode, "start_sec": start_sec, "end_sec": end_sec})
+                self._send_json(202, {"ok": True, **job})
+                return
+
+            if route == "/api/video/extract-audio":
+                ctype = (self.headers.get("Content-Type") or "").lower()
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_payload", "message": "Video or JSON payload required."})
+                    return
+                if "application/json" in ctype:
+                    payload = json.loads(raw.decode("utf-8"))
+                    vpath, is_temp = self._resolve_video_input(payload)
+                else:
+                    tf = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
+                    tf.write(raw)
+                    tf.close()
+                    vpath, is_temp = Path(tf.name), True
+                try:
+                    has_aud, wav_bytes = video_exporter.extract_audio_wav(vpath)
+                finally:
+                    if is_temp:
+                        try:
+                            vpath.unlink()
+                        except OSError:
+                            pass
+                if not has_aud or not wav_bytes:
+                    self._send_json(200, {"ok": True, "has_audio": False, "message": "No audio track detected in clip."})
+                    return
+                self._send_bytes(
+                    200,
+                    wav_bytes,
+                    "audio/wav",
+                    {
+                        "X-Audio-Format": "16bit-stereo-extracted",
+                        "Content-Disposition": 'attachment; filename="extracted-audio.wav"',
+                    },
+                )
+                return
+
+            if route == "/api/export/video":
+                out_w = int(_parse_float(qs, "width", 0))
+                out_h = int(_parse_float(qs, "height", 0))
+                out_fps = int(_parse_float(qs, "fps", 30))
+                bitrate = _parse_float(qs, "bitrate", 8.0)
+                needs_vip = out_w > 1920 or out_h > 1920 or out_fps > 30
+                authorized, edge_trusted, token = (True, False, "")
+                if needs_vip:
+                    authorized, edge_trusted, token = self._authorize_vip(qs)
+                    if not authorized:
+                        try:
+                            self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                        except Exception:
+                            pass
+                        self._send_json(
+                            402,
+                            {
+                                "error": "vip_required",
+                                "message": "Unlock Lumina Studio Lifetime VIP ($1.99) for 4K / 60fps MP4 Studio Export.",
+                            },
+                        )
+                        return
+                raw = self._read_body(max_bytes=MAX_VIDEO_UPLOAD_BYTES)
+                if not raw:
+                    self._send_json(400, {"error": "empty_video", "message": "Video body is required."})
+                    return
+                mp4_bytes = video_exporter.transcode_to_mp4(raw, width=out_w, height=out_h, fps=out_fps, bitrate_mbps=bitrate)
+                if needs_vip and not edge_trusted:
+                    billing_db.increment_export(token)
+                res_hdr = f"{out_w}x{out_h}" if (out_w >= 64 and out_h >= 64) else "source"
+                self._send_bytes(
+                    200,
+                    mp4_bytes,
+                    "video/mp4",
+                    {
+                        "X-Output-Resolution": res_hdr,
+                        "Content-Disposition": f'attachment; filename="lumina-studio-master-{res_hdr}.mp4"',
+                    },
+                )
+                return
+
             # --- Video Cinema Studio (Client WebGL2/MediaRecorder, server VIP-gated) ---
             if route == "/api/video/authorize-export":
                 authorized, edge_trusted, token = self._authorize_vip(qs)
@@ -580,33 +773,51 @@ class ApiHandler(BaseHTTPRequestHandler):
             self.log_message("Server error: %s", exc)
             self._send_json(500, {"error": "server_error", "message": str(exc)})
 
-    def _serve_static(self, route: str) -> None:
-        rel = unquote(route).lstrip("/")
-        if not rel or rel.endswith("/"):
-            rel = rel + "index.html"
+    @staticmethod
+    def _decode_b64(val: Any) -> bytes:
+        s = str(val or "").strip()
+        if not s:
+            return b""
+        if "," in s and s.startswith("data:"):
+            s = s.split(",", 1)[1]
+        return base64.b64decode(s)
 
-        target = (FRONTEND_DIR / rel).resolve()
-        try:
-            target.relative_to(FRONTEND_DIR)
-        except ValueError:
-            self._send_json(403, {"error": "forbidden", "message": "Access denied"})
-            return
+    def _resolve_video_input(self, payload: dict[str, Any]) -> tuple[Path, bool]:
+        """Resolve either a local sample_url inside frontend/video/samples or base64 video_b64."""
+        sample_url = str(payload.get("sample_url") or "").strip()
+        if sample_url:
+            clean = unquote(sample_url.split("?", 1)[0])
+            clean = clean.replace("./samples/", "").lstrip("/")
+            if clean.startswith("video/samples/"):
+                clean = clean[len("video/samples/") :]
+            elif clean.startswith("samples/"):
+                clean = clean[len("samples/") :]
+            samples_root = (FRONTEND_DIR / "video" / "samples").resolve()
+            candidate = (samples_root / Path(clean).name).resolve()
+            try:
+                candidate.relative_to(samples_root)
+            except ValueError as exc:
+                raise ValueError("Invalid sample_url path") from exc
+            if candidate.is_file():
+                return candidate, False
+            raise ValueError(f"Sample clip not found: {clean}")
 
-        if target.is_dir():
-            target = (target / "index.html").resolve()
+        video_b64 = payload.get("video_b64") or payload.get("video")
+        video_bytes = self._decode_b64(video_b64)
+        if not video_bytes:
+            raise ValueError("Provide either video_b64 or sample_url.")
+        tf = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
+        tf.write(video_bytes)
+        tf.close()
+        return Path(tf.name), True
 
-        if not target.exists() or not target.is_file():
-            self._send_json(404, {"error": "not_found", "message": f"File not found: /{rel}"})
-            return
-
+    def _serve_file_with_range(self, target: Path, cache_ctrl: str = "no-cache") -> None:
         ext = target.suffix.lower()
         ct = MIME_TYPES.get(ext) or mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         data = target.read_bytes()
-        cache_ctrl = "no-cache" if ext in {".html", ".js", ".css", ".webmanifest"} else "public, max-age=3600"
 
-        # Support Range requests for smooth WAV audio & WebM/MP4 video scrubbing
         range_hdr = self.headers.get("Range")
-        if range_hdr and ext in {".wav", ".mp3", ".ogg", ".webm", ".mp4"}:
+        if range_hdr and ext in {".wav", ".mp3", ".ogg", ".webm", ".mp4", ".mov"}:
             m = re.match(r"bytes=(\d*)-(\d*)", range_hdr.strip())
             if m:
                 total = len(data)
@@ -628,6 +839,29 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
 
         headers = {"Cache-Control": cache_ctrl}
-        if ext in {".wav", ".mp3", ".ogg", ".webm", ".mp4"}:
+        if ext in {".wav", ".mp3", ".ogg", ".webm", ".mp4", ".mov"}:
             headers["Accept-Ranges"] = "bytes"
         self._send_bytes(200, data, ct, headers)
+
+    def _serve_static(self, route: str) -> None:
+        rel = unquote(route).lstrip("/")
+        if not rel or rel.endswith("/"):
+            rel = rel + "index.html"
+
+        target = (FRONTEND_DIR / rel).resolve()
+        try:
+            target.relative_to(FRONTEND_DIR)
+        except ValueError:
+            self._send_json(403, {"error": "forbidden", "message": "Access denied"})
+            return
+
+        if target.is_dir():
+            target = (target / "index.html").resolve()
+
+        if not target.exists() or not target.is_file():
+            self._send_json(404, {"error": "not_found", "message": f"File not found: /{rel}"})
+            return
+
+        ext = target.suffix.lower()
+        cache_ctrl = "no-cache" if ext in {".html", ".js", ".css", ".webmanifest"} else "public, max-age=3600"
+        self._serve_file_with_range(target, cache_ctrl=cache_ctrl)

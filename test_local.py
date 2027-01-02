@@ -78,45 +78,29 @@ def check_ui_and_routing() -> None:
         html = (sub / "index.html").read_text(encoding="utf-8")
         html_ids = set(re.findall(r'\bid=["\']([^"\']+)["\']', html))
         js_dir = sub / "js" if (sub / "js").is_dir() else sub
-        js_files = [sub / "hub.js"] if label == "Hub" else sorted(js_dir.glob("*.js"))
+        js_files = [sub / "hub.js"] if label == "Hub" else sorted(js_dir.rglob("*.js"))
         exports_map: dict[str, set[str]] = {}
         for jf in js_files:
             src = jf.read_text(encoding="utf-8")
+            assert "// TODO" not in src and "implement later" not in src.lower(), f"[{label}] {jf} contains TODO placeholder!"
             missing = sorted(set(re.findall(r"getElementById\(\s*['\"]([^'\"]+)['\"]\s*\)", src)) - html_ids)
             assert not missing, f"[{label}] {jf.name} missing DOM IDs: {missing}"
             exp = set(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)", src))
             exp.update(re.findall(r"\bexport\s+class\s+([A-Za-z0-9_]+)", src))
             exp.update(re.findall(r"\bexport\s+(?:const|let|var)\s+([A-Za-z0-9_]+)", src))
-            exports_map[jf.name] = exp
+            exports_map[str(jf.resolve())] = exp
         for jf in js_files:
             src = jf.read_text(encoding="utf-8")
-            for spec, target in re.findall(r"import\s*\{([^}]+)\}\s*from\s*['\"]\./([^'\"?]+)(?:\?[^'\"]*)?['\"]", src):
-                if "/" in target:
-                    resolved = (jf.parent / target).resolve()
-                    assert resolved.is_file(), f"[{label}] {jf.name} missing relative import ./{target}"
-                    rel_src = resolved.read_text(encoding="utf-8")
-                    rel_exp = set(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)", rel_src))
-                    rel_exp.update(re.findall(r"\bexport\s+(?:const|let|var|class)\s+([A-Za-z0-9_]+)", rel_src))
-                    for item in spec.split(","):
-                        name = item.strip().split(" as ")[0].strip()
-                        if name:
-                            assert name in rel_exp, f"[{label}] {jf.name} missing export '{name}' in ./{target}"
-                    continue
-                assert target in exports_map, f"[{label}] {jf.name} missing import target {target}"
+            for spec, target in re.findall(r"import\s*\{([^}]+)\}\s*from\s*['\"](\.\.?/[^'\"?]+)(?:\?[^'\"]*)?['\"]", src):
+                resolved = (jf.parent / target).resolve()
+                assert resolved.is_file(), f"[{label}] {jf} missing relative import {target}"
+                rel_src = resolved.read_text(encoding="utf-8")
+                rel_exp = set(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)", rel_src))
+                rel_exp.update(re.findall(r"\bexport\s+(?:const|let|var|class)\s+([A-Za-z0-9_]+)", rel_src))
                 for item in spec.split(","):
                     name = item.strip().split(" as ")[0].strip()
                     if name:
-                        assert name in exports_map[target], f"[{label}] {jf.name} missing export '{name}' in {target}"
-            for spec, rel_path in re.findall(r"import\s*\{([^}]+)\}\s*from\s*['\"](\.\./\.\./[^'\"?]+)(?:\?[^'\"]*)?['\"]", src):
-                resolved = (jf.parent / rel_path).resolve()
-                assert resolved.is_file(), f"[{label}] {jf.name} missing shared import {rel_path}"
-                shared_src = resolved.read_text(encoding="utf-8")
-                shared_exp = set(re.findall(r"\bexport\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)", shared_src))
-                shared_exp.update(re.findall(r"\bexport\s+(?:const|let|var|class)\s+([A-Za-z0-9_]+)", shared_src))
-                for item in spec.split(","):
-                    name = item.strip().split(" as ")[0].strip()
-                    if name:
-                        assert name in shared_exp, f"[{label}] {jf.name} missing shared export '{name}' in {rel_path}"
+                        assert name in rel_exp, f"[{label}] {jf.name} missing export '{name}' in {target}"
     st_sp, _, sp_b = http_get("/shared/presets.js")
     assert st_sp == 200 and b"VIRAL_PRESETS" in sp_b and b"SOCIAL_TEMPLATES" in sp_b
     st_i18n, _, i18n_b = http_get("/shared/i18n.js")
@@ -237,6 +221,112 @@ def check_free_tiers() -> tuple[bytes, bytes]:
     return jpg, wav
 
 
+def check_pro_video_ai_and_ffmpeg(jpg: bytes, vip_token: str) -> None:
+    print("[3.5/4] Checking Pro NLE Backend: FFmpeg, Smart Segment, Tracked Inpaint, Cutout, Extract Audio & MP4 Export...")
+    st_h, _, hb = http_get("/api/health")
+    health = json.loads(hb)
+    assert st_h == 200 and health.get("ffmpeg_available") is True, f"FFmpeg missing in health: {health}"
+
+    # Smart Click-to-Select Segmentation
+    b64_jpg = base64.b64encode(jpg).decode("ascii")
+    st_sp, _, sp_b = http_post(
+        "/api/ai/segment-point",
+        json.dumps({"image": b64_jpg, "x": 0.5, "y": 0.45, "radius": 0.16}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_sp == 200, f"segment-point failed: {st_sp} {sp_b[:200]}"
+    sp_d = json.loads(sp_b)
+    assert sp_d["ok"] is True and sp_d["mask_png"].startswith("data:image/png;base64,") and sp_d["area_pct"] > 0
+
+    # Build a small white-box mask for tracked video inpaint
+    mask_im = Image.new("RGBA", (320, 180), (0, 0, 0, 0))
+    for mx in range(130, 185):
+        for my in range(60, 115):
+            mask_im.putpixel((mx, my), (255, 255, 255, 255))
+    mbuf = io.BytesIO()
+    mask_im.save(mbuf, format="PNG")
+    b64_mask = base64.b64encode(mbuf.getvalue()).decode("ascii")
+
+    # Tracked Video Object Removal Job (short 0.6s slice for fast verification)
+    st_in, _, in_b = http_post(
+        "/api/jobs/video-inpaint",
+        json.dumps({
+            "sample_url": "./samples/night_neon_vlog.webm",
+            "mask_b64": b64_mask,
+            "start_sec": 0.0,
+            "end_sec": 0.6,
+            "mask_time_sec": 0.2,
+            "radius": 7,
+        }).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_in == 202, f"video-inpaint submit failed: {st_in} {in_b[:200]}"
+    in_job_id = json.loads(in_b)["job_id"]
+    final_in = None
+    for _ in range(90):
+        time.sleep(0.5)
+        st_j, _, jb = http_get(f"/api/jobs/{in_job_id}")
+        assert st_j == 200
+        jd = json.loads(jb)
+        if jd["status"] in ("done", "error"):
+            final_in = jd
+            break
+    assert final_in and final_in["status"] == "done", f"inpaint job failed: {final_in}"
+    asset_url = final_in["output_url"].replace("..", "")
+    st_a, hdr_a, mp4_in = http_get(asset_url)
+    assert st_a == 200 and b"ftyp" in mp4_in[:32], f"Expected valid MP4 from inpaint, got {st_a} len={len(mp4_in)}"
+    st_ar, _, chunk_in = http_get(asset_url, headers={"Range": "bytes=0-1023"})
+    assert st_ar == 206 and len(chunk_in) == 1024
+
+    # Tracked Video Auto Cutout Job
+    st_co, _, co_b = http_post(
+        "/api/jobs/video-cutout",
+        json.dumps({
+            "sample_url": "./samples/studio_talking_head.webm",
+            "start_sec": 0.0,
+            "end_sec": 0.5,
+            "bg_mode": "gradient",
+            "bg_color": "#0e0b16",
+        }).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_co == 202, f"video-cutout submit failed: {st_co} {co_b[:200]}"
+    co_job_id = json.loads(co_b)["job_id"]
+    final_co = None
+    for _ in range(90):
+        time.sleep(0.5)
+        st_j, _, jb = http_get(f"/api/jobs/{co_job_id}")
+        jd = json.loads(jb)
+        if jd["status"] in ("done", "error"):
+            final_co = jd
+            break
+    assert final_co and final_co["status"] == "done", f"cutout job failed: {final_co}"
+    co_url = final_co["output_url"].replace("..", "")
+    st_ca, _, mp4_co = http_get(co_url)
+    assert st_ca == 200 and b"ftyp" in mp4_co[:32]
+
+    # Extract Audio endpoint (demo clips are silent WebM -> valid JSON has_audio=False)
+    st_ex, _, ex_b = http_post(
+        "/api/video/extract-audio",
+        json.dumps({"sample_url": "./samples/night_neon_vlog.webm"}).encode("utf-8"),
+        {"Content-Type": "application/json"},
+    )
+    assert st_ex == 200 and json.loads(ex_b).get("ok") is True
+
+    # FFmpeg MP4 Export (402 on 4K/60 without VIP, 200 valid MP4 for HD Free & 4K VIP)
+    st_402, _, _ = http_post("/api/export/video?width=3840&height=2160&fps=60", mp4_in, {"Content-Type": "video/mp4"})
+    assert st_402 == 402, f"Expected 402 on 4K/60 export without VIP, got {st_402}"
+    st_hd, hdr_hd, out_hd = http_post("/api/export/video?width=640&height=360&fps=24&bitrate=3", mp4_in, {"Content-Type": "video/mp4"})
+    assert st_hd == 200 and "video/mp4" in hdr_hd.get("content-type", "") and b"ftyp" in out_hd[:32]
+    st_vip, hdr_vip, out_vip = http_post(
+        "/api/export/video?width=1920&height=1080&fps=60&bitrate=6",
+        mp4_in,
+        {"Content-Type": "video/mp4", "X-VIP-Token": vip_token},
+    )
+    assert st_vip == 200 and "video/mp4" in hdr_vip.get("content-type", "") and b"ftyp" in out_vip[:32]
+    print(f"      OK — SmartSelect ({sp_d['area_pct']}%), Tracked Inpaint MP4 ({len(mp4_in)//1024}KB), Cutout MP4 ({len(mp4_co)//1024}KB), ExtractAudio & FFmpeg HD/VIP MP4 OK!")
+
+
 def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
     print("[3/4] Checking 402 paywall on ALL 3 tools & single shared $1.99 Lifetime VIP unlock...")
     st_b, _, sb_raw = http_get("/api/stats")
@@ -307,6 +397,7 @@ def check_shared_lifetime_vip(jpg: bytes, wav: bytes) -> None:
     assert sa["total_vip_exports"] == sb["total_vip_exports"] + 4
     print(f"      OK — 1 Lifetime token unlocked Photo 4K ({im.size[0]}x{im.size[1]}, {dt_p:.2f}s), 12MP PNG ({mp12} MP), Vocal 24-bit ({dt_v:.2f}s) & Video 4K!")
     print(f"[4/4] Stats OK: passes={sa['total_passes']}, revenue=${sa['revenue_usd']:.2f}, vip_exports={sa['total_vip_exports']}")
+    return tok
 
 
 def main() -> int:
@@ -314,7 +405,8 @@ def main() -> int:
     try:
         check_ui_and_routing()
         jpg, wav = check_free_tiers()
-        check_shared_lifetime_vip(jpg, wav)
+        tok = check_shared_lifetime_vip(jpg, wav)
+        check_pro_video_ai_and_ffmpeg(jpg, tok)
     except Exception as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         return 1
