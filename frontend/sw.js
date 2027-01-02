@@ -1,11 +1,12 @@
 /* Lumina3D Studio Unified Service Worker (App Shell Cache + Seamless Update) */
-const CACHE_NAME = 'lumina-studio-v10';
+const CACHE_NAME = 'lumina-studio-v11';
 const PRECACHE = [
   './manifest.webmanifest',
   './shared/typography.css',
   './shared/header.css',
   './shared/mobile-shell.css',
   './shared/mobile-shell.js',
+  './shared/native-bridge.js',
   './shared/install-app.css',
   './shared/install-app.js',
   './shared/i18n.js',

@@ -1,0 +1,109 @@
+name: Build Android APK (Lumina3D Studio)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'android-templates/**'
+      - 'scripts/patch_android_manifest.py'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Python 3.12 + Pillow
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow for icon & splash patching
+        run: python -m pip install --upgrade pip pillow
+
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Initialize Android project (Capacitor)
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Sync web assets to Android
+        run: npx cap sync android
+
+      - name: Patch AndroidManifest, dark theme colors, icons & splash
+        run: python3 scripts/patch_android_manifest.py
+
+      - name: Build Debug APK (and signed Release APK if keystore secrets exist)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist-apk
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Keystore secrets detected — building signed release APK..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+            cp app/build/outputs/apk/release/app-release.apk ../dist-apk/Lumina3D-Studio.apk
+            rm -f app/release.keystore
+          else
+            echo "No keystore secrets set — packaging debug APK as Lumina3D-Studio.apk..."
+            cp app/build/outputs/apk/debug/app-debug.apk ../dist-apk/Lumina3D-Studio.apk
+          fi
+
+          cd ..
+          ls -lh dist-apk/Lumina3D-Studio.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lumina3D-Studio-APK
+          path: dist-apk/Lumina3D-Studio.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Release (latest-apk)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest-apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-apk/Lumina3D-Studio.apk --clobber
+          else
+            gh release create "$TAG" dist-apk/Lumina3D-Studio.apk \
+              --title "Lumina3D Studio Android APK (v3.2.0)" \
+              --notes "Automated Capacitor Android build of Lumina3D Studio."
+          fi

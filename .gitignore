@@ -11,3 +11,8 @@ data/deconstruct_sample.json
 *.log
 .DS_Store
 Thumbs.db
+node_modules/
+android/
+dist-apk/
+*.keystore
+*.jks
