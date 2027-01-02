@@ -239,6 +239,44 @@ def main() -> int:
     assert st == 200 and json.loads(hb2)["payload"]["title"] == "QA Remix"
     print(f"PASS: /api/deconstruct/remix-handoff/{hid}")
 
+    print("\n=== 7. PHASE 1 PWA FOUNDATION & SMART INSTALL APP ===")
+    from PIL import Image as _PILImage
+    expected_icons = {
+        "icon-192.png": (192, 192),
+        "icon-512.png": (512, 512),
+        "icon-192-maskable.png": (192, 192),
+        "icon-512-maskable.png": (512, 512),
+        "apple-touch-icon.png": (180, 180),
+        "favicon.png": (64, 64),
+        "splash-portrait.png": (1242, 2688),
+    }
+    for fname, dims in expected_icons.items():
+        ip = FRONTEND / "icons" / fname
+        assert ip.is_file(), f"Missing icon {fname}"
+        with _PILImage.open(ip) as im:
+            assert im.size == dims, f"{fname} size {im.size} != {dims}"
+    print(f"PASS: All {len(expected_icons)} icons & splash screen PNGs valid!")
+
+    st, _, m_raw = req("GET", "/manifest.webmanifest")
+    assert st == 200
+    mf = json.loads(m_raw)
+    assert mf["display"] == "standalone" and mf["theme_color"] == "#090A0D"
+    assert any(i.get("purpose") == "maskable" for i in mf["icons"])
+    assert len(mf.get("shortcuts", [])) >= 3
+    print(f"PASS: manifest.webmanifest ({len(mf['icons'])} icons, {len(mf['shortcuts'])} shortcuts)")
+
+    st, _, ac_raw = req("GET", "/api/app-config")
+    assert st == 200
+    ac = json.loads(ac_raw)
+    assert ac["ok"] and ac["env_var_name"] == "VITE_APK_DOWNLOAD_URL"
+    print(f"PASS: /api/app-config v={ac['apk_version']} size={ac['apk_size_mb']}MB url_set={bool(ac['apk_download_url'])}")
+
+    for route in ["/", "/photo/", "/vocal/", "/video/", "/ai-video/", "/deconstruct/"]:
+        st, _, html = req("GET", route)
+        ht = html.decode("utf-8", errors="ignore")
+        assert "install-app.js" in ht and "install-app.css" in ht, f"{route} missing install-app module"
+    print("PASS: All 6 HTML routes include unified install-app.js + install-app.css!")
+
     print("\nALL QA VERIFICATION CHECKS PASSED!")
     return 0
 

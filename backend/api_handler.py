@@ -188,6 +188,24 @@ class ApiHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if route == "/api/app-config":
+            apk_url = (
+                os.environ.get("VITE_APK_DOWNLOAD_URL", "").strip()
+                or os.environ.get("APK_DOWNLOAD_URL", "").strip()
+            )
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "app_name": "Lumina3D Studio",
+                    "apk_download_url": apk_url,
+                    "apk_version": os.environ.get("APK_VERSION", "3.2.0").strip() or "3.2.0",
+                    "apk_size_mb": os.environ.get("APK_SIZE_MB", "8.4").strip() or "8.4",
+                    "env_var_name": "VITE_APK_DOWNLOAD_URL",
+                },
+            )
+            return
+
         if route == "/api/assets":
             kind = _parse_str(qs, "kind", "")
             self._send_json(200, {"ok": True, "assets": asset_store.list_assets(kind=kind or None)})

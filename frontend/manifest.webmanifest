@@ -1,17 +1,44 @@
 {
-  "name": "Lumina Studio — Photo 3D, Vocal AI & Video Cinema",
-  "short_name": "Lumina Studio",
-  "description": "3-in-1 creator studio: 3D Photo Relighting + f/1.4 Bokeh, 24-Bit Vocal Mastering, and 60fps Cinema Video Grading. Free Clean Exports • $1.99 Lifetime All-Access VIP.",
+  "name": "Lumina3D Studio — Photo, Vocal & Video",
+  "short_name": "Lumina3D",
+  "description": "Mobile-ready creator studio: 3D Photo Relighting + f/1.4 Bokeh, 24-Bit Vocal Mastering, AI Video, Layer Deconstructor & 60fps Video Editor.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0c0e",
-  "theme_color": "#0b0c0e",
+  "orientation": "portrait-primary",
+  "background_color": "#090A0D",
+  "theme_color": "#090A0D",
   "categories": ["photo", "music", "video", "utilities"],
   "icons": [
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Photo 3D Darkroom",
+      "short_name": "Photo 3D",
+      "url": "./photo/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Vocal AI Studio",
+      "short_name": "Vocal AI",
+      "url": "./vocal/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "AI Video Generator",
+      "short_name": "AI Video",
+      "url": "./ai-video/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Video Editor Pro",
+      "short_name": "Video",
+      "url": "./video/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }
